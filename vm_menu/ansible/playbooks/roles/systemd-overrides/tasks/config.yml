@@ -58,3 +58,23 @@
     mode: "0644"
   register: systemd_overrides_config_changed
   notify: Daemon_reload
+  
+- name: Ensure configuration phpsessionclean path exist
+  ansible.builtin.file:
+    dest: "{{ systemd_overrides_config_file_path }}/phpsessionclean.service.d/"
+    state: directory
+    owner: root
+    group: root
+    mode: "0644"
+  register: systemd_overrides_config_changed
+  notify: Daemon_reload
+  
+- name: Ensure configuration phpsessionclean
+  ansible.builtin.template:
+    dest: "{{ systemd_overrides_config_file_path }}//phpsessionclean.service.d/z_override.conf"
+    src: phpsessionclean_override.conf.j2
+    owner: root
+    group: root
+    mode: "0644"
+  register: systemd_overrides_config_changed
+  notify: Daemon_reload

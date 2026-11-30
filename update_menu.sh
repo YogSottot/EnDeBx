@@ -320,6 +320,34 @@ fix_php_fpm_override() {
     fi
 }
 
+configure_phpsessionclean() {
+    local override_dir="/etc/systemd/system/phpsessionclean.service.d"
+    local override_file="${override_dir}/z_override.conf"
+    local changed=0
+
+    if [[ ! -d "${override_dir}" ]]; then
+        mkdir -p "${override_dir}" || return 1
+        changed=1
+    fi
+
+    if [[ ! -f "${override_file}" ]] || \
+       ! cmp -s "${override_file}" <(printf '[Service]\nPrivateTmp=false\n'); then
+
+        cat > "${override_file}" <<'EOF' || return 1
+[Service]
+PrivateTmp=false
+EOF
+        changed=1
+    fi
+
+    if [[ "${changed}" -eq 1 ]]; then
+        systemctl daemon-reload || return 1
+        echo "phpsessionclean: configuration updated"
+    else
+        echo "phpsessionclean: configuration already up to date"
+    fi
+}
+
 main() {
     require_root
     backup_menu
@@ -341,6 +369,7 @@ main() {
     nginx_fix_site
     nginx_reload
     fix_php_fpm_override
+    configure_phpsessionclean
     fi
     logrotate_fix_owner
     fix_push_logrotate
