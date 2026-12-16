@@ -1,0 +1,29 @@
+---
+- name: Read Docker group
+  ansible.builtin.getent:
+    database: group
+    key: docker
+    fail_key: false
+
+- name: Remove supplementary Docker group membership
+  ansible.builtin.command:
+    argv: [gpasswd, -d, "{{ item }}", docker]
+  loop: "{{ (ansible_facts.getent_group.docker[2] | default('', true)).split(',') | reject('equalto', '') | list }}"
+  changed_when: true
+  when: ansible_facts.getent_group.docker is not none
+
+- name: Read local accounts for primary group validation
+  ansible.builtin.getent:
+    database: passwd
+    service: files
+  when: ansible_facts.getent_group.docker is not none
+
+- name: Reject accounts with Docker as their primary group
+  ansible.builtin.assert:
+    that:
+      - item.value[2] != ansible_facts.getent_group.docker[1]
+    fail_msg: "Change the primary group of {{ item.key }} from docker before continuing."
+  loop: "{{ ansible_facts.getent_passwd | default({}) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: ansible_facts.getent_group.docker is not none

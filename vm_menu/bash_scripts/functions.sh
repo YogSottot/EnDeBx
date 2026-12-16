@@ -2724,6 +2724,34 @@ function install_mydumper() {
   done
 }
 
+function select_docker_rootless_user() {
+  local -a users
+  local choice i
+  docker_rootless_user=""
+  mapfile -t users < <(awk -F: '$3 >= 1000 && $3 != 65534 && $1 != "nobody" {print $1}' /etc/passwd)
+  if [ "${#users[@]}" -eq 0 ]; then
+    echo "   No local users with UID >= 1000 found. Create a regular user first."
+    return 1
+  fi
+  if [ "${#users[@]}" -eq 1 ]; then
+    docker_rootless_user=${users[0]}
+  else
+    for i in "${!users[@]}"; do
+      printf '   %s) %s\n' "$((i + 1))" "${users[i]}"
+    done
+    while true; do
+      read -r -p "   Select Docker rootless user (0 to cancel): " choice || return 1
+      [ "$choice" = 0 ] && return 1
+      if [[ "$choice" =~ ^[1-9][0-9]{0,5}$ ]] && (( choice <= ${#users[@]} )); then
+        docker_rootless_user=${users[choice-1]}
+        break
+      fi
+      echo "   Please select a user from the list."
+    done
+  fi
+  printf '   Docker rootless user: %s\n' "$docker_rootless_user"
+}
+
 function install_docker() {
   clear
 
@@ -2739,6 +2767,7 @@ function install_docker() {
       docker_packages_state='absent'
   else
       docker_packages_state='present'
+      select_docker_rootless_user || { press_any_key_to_return_menu; return; }
   fi
 
   while true; do

@@ -249,7 +249,7 @@ fi
 run_ansible_playbook "$DEST_DIR_MENU/$DIR_NAME_MENU/ansible/playbooks/${BS_ANSIBLE_PB_DOCKER}" "${BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS}" \
   -e "docker_action=INSTALL \
       docker_packages_state=present \
-      docker_user_list=${BS_DEFAULT_USER_SERVER_SITES}"
+      docker_rootless_user=${BS_DEFAULT_USER_SERVER_SITES}"
 
 if [ "$BS_SETUP_RKHUNTER" == Y  ]; then
   run_ansible_playbook "$DEST_DIR_MENU/$DIR_NAME_MENU/ansible/playbooks/${BS_ANSIBLE_PB_RKHUNTER}" "$BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS" \

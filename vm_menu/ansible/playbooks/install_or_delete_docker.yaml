@@ -1,15 +1,55 @@
 ---
-- name: "Docker {{ docker_action }}"
+- name: Manage rootless Docker
   hosts: localhost
   connection: local
   become: true
   gather_facts: true
+  vars:
+    docker_rootless: true
+    docker_users: []
+    docker_daemon_options:
+      log-driver: local
 
   pre_tasks:
     - name: Set facts for Astra Linux
       ansible.builtin.include_tasks: "tasks/set_facts_for_astra.yaml"
       tags: always
 
-  roles:
+  tasks:
+    - name: Validate Docker action
+      ansible.builtin.assert:
+        that:
+          - docker_action in ['INSTALL', 'DELETE']
+
+    - name: Look up the selected rootless account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ docker_rootless_user | default('') }}"
+        service: files
+      when: docker_action == 'INSTALL'
+
+    - name: Require an existing regular rootless account
+      ansible.builtin.assert:
+        that:
+          - docker_rootless | bool
+          - docker_rootless_user | default('') | length > 0
+          - docker_rootless_user in ansible_facts.getent_passwd
+          - ansible_facts.getent_passwd[docker_rootless_user][1] | int >= 1000
+          - ansible_facts.getent_passwd[docker_rootless_user][1] | int != 65534
+      when: docker_action == 'INSTALL'
+
+    - name: Remove legacy Docker group access
+      ansible.builtin.include_tasks: tasks/docker_group_cleanup.yaml
+
     - name: "Docker {{ docker_action }}"
-      role: geerlingguy.docker
+      ansible.builtin.include_role:
+        name: geerlingguy.docker
+      when: docker_action == 'INSTALL'
+
+    - name: Configure rootless Docker CLI environment
+      ansible.builtin.include_tasks: tasks/docker_rootless_shell.yaml
+      when: docker_action == 'INSTALL'
+
+    - name: Delete Docker
+      ansible.builtin.include_tasks: tasks/delete_docker.yaml
+      when: docker_action == 'DELETE'

@@ -422,9 +422,17 @@ case "$feature" in
       package_installed docker-ce
       package_installed docker-ce-cli
       test -f /etc/apt/sources.list.d/docker.list || test -f /etc/apt/sources.list.d/docker.sources
-      systemctl is-active --quiet docker
-      service_is_enabled docker
-      getent group docker >/dev/null
+      ! systemctl is-active --quiet docker
+      test "$(systemctl is-enabled docker.service)" = masked
+      test "$(systemctl is-enabled docker.socket)" = masked
+      test -z "$(getent group docker | cut -d: -f4)"
+      docker_user=$(awk -F: '$3 >= 1000 && $3 != 65534 && $1 != "nobody" {print $1; exit}' /etc/passwd)
+      docker_uid=$(id -u "$docker_user")
+      runuser -u "$docker_user" -- env XDG_RUNTIME_DIR="/run/user/$docker_uid" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$docker_uid/bus" \
+        systemctl --user is-active --quiet docker
+      runuser -u "$docker_user" -- env DOCKER_HOST="unix:///run/user/$docker_uid/docker.sock" \
+        docker info --format '{{json .SecurityOptions}}' | grep -q rootless
     else
       ! command -v docker >/dev/null 2>&1
       ! package_installed docker-ce

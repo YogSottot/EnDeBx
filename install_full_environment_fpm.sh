@@ -563,6 +563,10 @@ fi
 wget https://raw.githubusercontent.com/YogSottot/EnDeBx/${BRANCH}/repositories/bitrix-gt/cloudflare_ip_updater.sh -N -P /etc/cron.monthly/
 chmod +x /etc/cron.monthly/cloudflare_ip_updater.sh
 /etc/cron.monthly/cloudflare_ip_updater.sh
+mkdir -p /opt/backup/
+wget https://raw.githubusercontent.com/YogSottot/EnDeBx/${BRANCH}/repositories/bitrix-gt/cloudflare_firewalld.sh -N -P /opt/backup/
+chmod +x /opt/backup/cloudflare_firewalld.sh
+touch /opt/backup/cloudflare_custom_ip.txt
 
 # fix services
 systemctl restart php"${BX_PHP_DEFAULT_VERSION}"-fpm.service

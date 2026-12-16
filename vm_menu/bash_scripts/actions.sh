@@ -623,14 +623,15 @@ function action_install_or_delete_docker() {
   pb=$(realpath "$dir/${BS_PATH_ANSIBLE_PLAYBOOKS}/${BS_ANSIBLE_PB_DOCKER}")
   run_ansible_playbook "${pb}" "${BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS}" \
   -e "docker_action=${action} \
-      docker_packages_state=${docker_packages_state}"
+      docker_packages_state=${docker_packages_state} \
+      docker_rootless_user=${docker_rootless_user:-}" || { local rc=$?; show_action_error "$rc"; return "$rc"; }
 
     if [ "${action}" = "INSTALL" ]; then
       echo -e "
-      Docker is installed"
+      Docker rootless is installed for ${docker_rootless_user}.\n      DOCKER_HOST is configured in ~/.bashrc. Run source ~/.bashrc as that user or open a new Bash session."
     elif [ "${action}" = "DELETE" ]; then
       echo -e "
-      Docker is is deleted."
+      Docker is deleted."
     fi
 
     press_any_key_to_return_menu;

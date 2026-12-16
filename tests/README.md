@@ -22,6 +22,9 @@ download timeout, HTTP error, successful download, forced upgrade, an already
 installed server, missing archive and invalid checksum. Requires Python 3, PyYAML and
 `ansible-playbook`; uses a local HTTP fixture and temporary directories, no VM.
 
+Docker в `make menu-extensions` проверяется в rootless-режиме: при выборе из списка runner выбирает первого пользователя. Проверяются пользовательский демон, `docker info` с признаком `rootless`, маски системных служб и отсутствие дополнительных участников группы `docker`.
+Локальная проверка выбора пользователя без установки: `bash tests/runner/check_docker_rootless_menu.sh` (один/несколько/нет пользователей, неверный ввод, отмена и EOF).
+
 This directory contains a local `OpenTofu + SSH` scaffold for EnDeBx test stands in VMmanager.
 
 Use `make check-update-fzf` to check the updater's fzf guards locally.

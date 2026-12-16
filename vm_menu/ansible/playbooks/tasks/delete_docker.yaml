@@ -1,0 +1,51 @@
+---
+- name: Read local accounts
+  ansible.builtin.getent:
+    database: passwd
+    service: files
+
+- name: Find rootless Docker service units
+  ansible.builtin.stat:
+    path: "{{ item.value[4] }}/.config/systemd/user/docker.service"
+  loop: "{{ ansible_facts.getent_passwd | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: docker_user_units
+  when: item.value[1] | int >= 1000 and item.value[1] | int != 65534
+
+- name: Stop and disable rootless Docker services
+  ansible.builtin.systemd_service:
+    name: docker.service
+    scope: user
+    state: stopped
+    enabled: false
+  become: true
+  become_user: "{{ item.item.key }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ item.item.value[1] }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ item.item.value[1] }}/bus"
+  loop: "{{ docker_user_units.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: item.stat.exists | default(false)
+
+- name: Remove rootless Docker service units
+  ansible.builtin.file:
+    path: "{{ item.item.value[4] }}/.config/systemd/user/docker.service"
+    state: absent
+  loop: "{{ docker_user_units.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: item.stat.exists | default(false)
+
+- name: Remove Docker packages
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - docker-ce-rootless-extras
+      - docker-buildx-plugin
+      - docker-compose-plugin
+      - containerd.io
+    state: absent
+    purge: true

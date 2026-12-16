@@ -1,0 +1,11 @@
+---
+- name: Set Docker endpoint in the rootless user's Bash configuration
+  ansible.builtin.blockinfile:
+    path: "{{ docker_rootless_home }}/.bashrc"
+    marker: "# {mark} EnDeBx rootless Docker"
+    block: |
+      export DOCKER_HOST="{{ docker_rootless_socket }}"
+    create: true
+    owner: "{{ docker_rootless_user }}"
+    group: "{{ docker_rootless_gid }}"
+    mode: "0644"

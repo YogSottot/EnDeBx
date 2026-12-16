@@ -121,6 +121,10 @@ proc finish_action {} {
 spawn env TERM=dumb /root/menu.sh
 
 expect_before {
+    -re {Select Docker rootless user \(0 to cancel\): *} {
+        send_line "1"
+        exp_continue
+    }
     -re {Action failed \(rc=([0-9]+)\)\. Check ansible output above\.} {
         puts stderr "Detected menu action failure with rc=$expect_out(1,string)"
         exit 1
