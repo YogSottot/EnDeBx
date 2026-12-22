@@ -29,6 +29,27 @@ generate_ftp_password() {
     echo $password
 }
 
+read_site_seo_redirects() {
+  local site="$1" doc_root="$2" file name key current
+  local -n redirects="$3"
+  redirects=()
+  for file in "$BS_PATH_NGINX/site_settings/$site"/redirects*.conf; do
+    [[ -f "$file" && ! -L "$file" ]] || continue
+    grep -Fxq '# Managed by EnDeBx: SEO redirects' "$file" || continue
+    while read -r name key current; do
+      if [[ "$name" == set && "$key" == \$seo_* && "$current" == '1;' ]]; then
+        redirects[${key#\$seo_}]=Y
+      fi
+    done < "$file"
+    break
+  done
+  if [[ -f "$doc_root/.htsecure" ]]; then
+    # ShellCheck cannot infer the caller's associative array through the nameref.
+    # shellcheck disable=SC2034,SC2154
+    redirects[force_https]=Y
+  fi
+}
+
 list_sites(){
   ARR_ALL_USERS_DIR_SITES_DATA=()
   ARR_ALL_USERS_DIR_SITES=()
@@ -39,6 +60,7 @@ list_sites(){
   # Функция для заполнения массива данными
   fill_array() {
     local user_home_dirs
+    local -A seo_settings=()
     local index=0
 
     # Get the list of user home directories inside BS_PATH_USER_HOME_PREFIX
@@ -67,14 +89,11 @@ list_sites(){
           ARR_ALL_USERS_DIR_SITES+=("$tmp_dir")
           ARR_ALL_USERS_DIR_SITES_DATA["${index}_dir"]="$tmp_dir"
           ARR_ALL_USERS_DIR_SITES_DATA[$index,is_default]="N"
-          ARR_ALL_USERS_DIR_SITES_DATA[$index,is_https]="N"
           ARR_ALL_USERS_DIR_SITES_DATA[$index,doc_root]="$user_sites_dir/$tmp_dir"
           ARR_ALL_USERS_DIR_SITES_DATA[$index,user]="$username"
 
-          # Check for HTTPS
-          if [[ -f "$user_sites_dir/$tmp_dir/.htsecure" ]]; then
-            ARR_ALL_USERS_DIR_SITES_DATA[$index,is_https]="Y"
-          fi
+          read_site_seo_redirects "$tmp_dir" "$user_sites_dir/$tmp_dir" seo_settings
+          ARR_ALL_USERS_DIR_SITES_DATA[$index,is_https]=${seo_settings[force_https]:-N}
 
           # Add PHP version information from Apache config
           local site_config="${BS_PATH_APACHE_SITES_ENABLED}/${tmp_dir}.conf"

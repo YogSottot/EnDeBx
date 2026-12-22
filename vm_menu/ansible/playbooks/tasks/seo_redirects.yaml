@@ -1,0 +1,63 @@
+---
+- name: Set SEO configuration paths
+  ansible.builtin.set_fact:
+    seo_settings_dir: "{{ path_nginx }}/site_settings/{{ seo_site | default(domain) }}"
+    seo_common_dir: "{{ path_nginx }}/../custom_conf.d/section_listen_http_and_https/seo"
+
+# Existing installations may only have received the updated menu.
+- name: Create directory for the shared SEO rules
+  ansible.builtin.file:
+    path: "{{ seo_common_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Install shared SEO rules and maps
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/roles/{{ item.src }}/canonical-redirect.conf"
+    dest: "{{ item.dest }}/canonical-redirect.conf"
+    mode: "0644"
+  loop:
+    - src: geerlingguy.nginx_config/files/nginx/bx/maps
+      dest: "{{ path_nginx }}/maps"
+    - src: create_site/files/nginx_files/custom_conf.d/section_listen_http_and_https/seo
+      dest: "{{ seo_common_dir }}"
+
+- name: Locate settings managed by the SEO menu
+  ansible.builtin.find:
+    paths: "{{ seo_settings_dir }}"
+    patterns: "redirects*.conf"
+    contains: "^# Managed by EnDeBx: SEO redirects$"
+  register: seo_managed
+
+- name: Check whether redirects.conf is already taken
+  ansible.builtin.stat:
+    path: "{{ seo_settings_dir }}/redirects.conf"
+    follow: false
+  register: seo_default
+
+- name: Reserve a free filename alongside custom redirects
+  ansible.builtin.tempfile:
+    path: "{{ seo_settings_dir }}"
+    state: file
+    prefix: redirects-
+    suffix: .conf
+  register: seo_alternative
+  when: seo_managed.matched == 0 and seo_default.stat.exists
+
+- name: Save per-site SEO redirects
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/roles/create_site/templates/nginx_conf/redirects.j2"
+    dest: >-
+      {{ seo_managed.files[0].path if seo_managed.matched
+         else seo_alternative.path | default(seo_settings_dir ~ '/redirects.conf') }}
+    mode: "0644"
+    force: "{{ seo_managed.matched > 0 or seo_alternative.path is defined }}"
+  when: seo_managed.matched == 0 or seo_edit | default(false) | bool
+
+- name: Enable HTTPS after certificate issuance without changing other SEO rules
+  ansible.builtin.lineinfile:
+    path: "{{ seo_managed.files[0].path }}"
+    regexp: '^set \$seo_force_https '
+    line: 'set $seo_force_https 1;'
+    insertbefore: '^include '
+  when: seo_managed.matched > 0 and seo_enable_https | default(false) | bool

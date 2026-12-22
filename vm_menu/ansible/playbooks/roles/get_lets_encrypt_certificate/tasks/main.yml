@@ -126,11 +126,20 @@
           ssl_trusted_certificate {{ ssl_trusted_certificate_full_path }};
           {% endif %}
 
-    - name: Restarting Nginx
+    - name: Enable SEO redirect to HTTPS
+      ansible.builtin.include_tasks: "tasks/seo_redirects.yaml"
+      vars:
+        seo_site: "{{ nginx_config }}"
+        seo_enable_https: true
+        seo_force_https: "Y"
+      when: redirect_to_https == "Y"
+
+    - name: Apply SEO redirects after installing the certificate
+      ansible.builtin.include_tasks: "tasks/apply_seo_redirects.yaml"
+      when: redirect_to_https == "Y"
+
+    - name: Reload Nginx after installing the certificate
       ansible.builtin.systemd:
         name: "{{ service_nginx_name }}"
         state: reloaded
-
-- name: Creating of redirection HTTP to HTTPS enabled for the site {{ domain }}
-  ansible.builtin.include_tasks: "tasks/redirect_http_to_https.yaml"
-  when: redirect_to_https == "Y"
+      when: redirect_to_https != "Y"

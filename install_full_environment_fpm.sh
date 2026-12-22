@@ -450,6 +450,13 @@ run_ansible_playbook "$DEST_DIR_MENU/$DIR_NAME_MENU/ansible/playbooks/${BS_ANSIB
   delete_files=$(IFS=,; echo "${DELETE_FILES[*]}") \
 
   download_bitrixsetup=${BX_DOWNLOAD_BITRIXSETUP} \
+  seo_force_https=${BS_SEO_FORCE_HTTPS} \
+  seo_remove_www=${BS_SEO_REMOVE_WWW} \
+  seo_add_slash=${BS_SEO_ADD_SLASH} \
+  seo_merge_slashes=${BS_SEO_MERGE_SLASHES} \
+  seo_remove_empty_query=${BS_SEO_REMOVE_EMPTY_QUERY} \
+  seo_remove_trailing_space=${BS_SEO_REMOVE_TRAILING_SPACE} \
+  seo_remove_index=${BS_SEO_REMOVE_INDEX} \
   download_bitrix_install_files_new_site=$(IFS=,; echo "${BS_DOWNLOAD_BITRIX_INSTALL_FILES_NEW_SITE[*]}") \
   timeout_download_bitrix_install_files_new_site=${BS_TIMEOUT_DOWNLOAD_BITRIX_INSTALL_FILES_NEW_SITE} \
 

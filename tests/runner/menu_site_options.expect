@@ -82,7 +82,13 @@ switch -- $feature {
         send_line "5"
         wait_for {Enter path to site \(default: .*}
         send_line $env(TEST_MENU_FULL_PATH)
-        wait_for {Do you really want to (enable|disable) redirect HTTP to HTTPS\? \(Y/N\): *}
+        wait_for {Force HTTPS .* \(Y/N\) \[[YN]\]: *}
+        send_line [expr {$feature_action eq "enable" ? "Y" : "N"}]
+        for {set i 0} {$i < 6} {incr i} {
+            wait_for {\(Y/N\) \[[YN]\]: *}
+            send_line ""
+        }
+        wait_for {Apply SEO redirects for .*\? \(Y/N\): *}
         send_line "Y"
     }
     ipblock {

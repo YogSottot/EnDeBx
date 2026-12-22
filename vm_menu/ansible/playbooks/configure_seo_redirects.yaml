@@ -1,0 +1,14 @@
+---
+- name: Configure SEO redirects
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Configure site redirects
+      ansible.builtin.import_tasks: tasks/seo_redirects.yaml
+      vars:
+        seo_edit: true
+
+    - name: Apply SEO redirects
+      ansible.builtin.import_tasks: tasks/apply_seo_redirects.yaml

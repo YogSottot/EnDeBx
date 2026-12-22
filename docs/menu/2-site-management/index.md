@@ -8,12 +8,11 @@
 - `Edit existing website`
 - `Delete site`
 - `Configure Let's Encrypt certificate`
-- `Enable/Disable redirect HTTP to HTTPS`
+- [Configure SEO redirects](http-to-https.md)
 - `Block/Unblock access by IP`
 - `Enable/Disable Basic Auth in nginx`
 - `Enable/Disable Bot Blocker in nginx`
 - `Configure NTLM auth for sites`
-
 ## Как мыслить о двух типах сайтов
 
 Подменю постоянно опирается на два режима:

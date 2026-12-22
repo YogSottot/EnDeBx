@@ -36,6 +36,9 @@
 - `BS_HTACCESS_SUPPORT` - нужен ли Apache для `.htaccess`;
 - `BX_ADDITIONAL_PHP_EXTENSIONS` - дополнительные PHP-расширения.
 
+Переменные [SEO-редиректов](../menu/2-site-management/http-to-https.md) задают правила для новых сайтов.
+Изменить их для существующего сайта можно через `Configure SEO redirects`.
+
 ### MySQL и PostgreSQL
 
 - `BS_INSTALL_DATABASE` - какая БД ставится при первичной установке: `mysql` или `pgsql`;

@@ -94,7 +94,7 @@ nav:
           - 2. Edit existing website: menu/2-site-management/edit-site.md
           - 3. Delete site: menu/2-site-management/delete-site.md
           - 4. Configure Let's Encrypt certificate: menu/2-site-management/lets-encrypt.md
-          - 5. Enable/Disable redirect HTTP to HTTPS: menu/2-site-management/http-to-https.md
+          - 5. Configure SEO redirects: menu/2-site-management/http-to-https.md
           - 6. Block/Unblock access by IP: menu/2-site-management/ip-blocking.md
           - 7. Basic Auth: menu/2-site-management/basic-auth.md
           - 8. Bot Blocker: menu/2-site-management/bot-blocker.md

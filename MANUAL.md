@@ -57,7 +57,7 @@
 
    `4) Configure Let's Encrypt certificate` — создать сертификат для сайта. Конфигурационный файл в `/etc/nginx/bx/site_settings/домен/ssl.conf`. Конфигурация вынесена в отдельный файл, чтобы не затиралась при редактировании сайта через пункт меню `Edit existing website`.
 
-   `5) Enable or Disable redirect HTTP to HTTPS` — помещает файл `.htsecure` в корень выбранного сайта. Это приводит к включению редиректа с http на https.
+   `5) Configure SEO redirects` — [настроить HTTPS и другие SEO-редиректы](docs/menu/2-site-management/http-to-https.md) для выбранного сайта.
 
    `6) Block/Unblock access by ip` — блокировать доступ к nginx по ip-адресу сервера. То есть, если ввести в браузере `http://ip-сервера`, то сайт по умолчанию не откроется. (будет добавлен `/etc/nginx/bx/site_enabled/bx_ext_ip.conf`)  
       Без блокировки будет открываться сайт по умолчанию.  

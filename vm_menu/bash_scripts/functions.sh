@@ -233,7 +233,7 @@ menu_edit_sites(){
     echo "          2) Edit existing website";
     echo "          3) Delete site";
     echo "          4) Configure Let\`s Encrypt certificate";
-    echo "          5) Enable or Disable redirect HTTP to HTTPS";
+    echo "          5) Configure SEO redirects";
     echo "          6) Block/Unblock access by ip";
     echo "          7) Enable/Disable Basic Auth in ${BS_SERVICE_NGINX_NAME}";
     echo "          8) Enable/Disable Bot Blocker in ${BS_SERVICE_NGINX_NAME}";
@@ -249,7 +249,7 @@ menu_edit_sites(){
       "2") edit_site_config ;;
       "3") delete_site ;;
       "4") get_lets_encrypt_certificate ;;
-      "5") enable_or_disable_redirect_http_to_https ;;
+      "5") configure_seo_redirects ;;
       "6") block_access_by_ip ;;
       "7") enable_or_disable_basic_auth ;;
       "8") enable_or_disable_bot_blocker ;;
@@ -682,7 +682,7 @@ add_site(){
     ssl_lets_encrypt="N";
     ssl_lets_encrypt_www="Y";
     ssl_lets_encrypt_email="${BS_EMAIL_ADMIN_FOR_NOTIFY}";
-    redirect_to_https="N";
+    redirect_to_https="${BS_SEO_FORCE_HTTPS^^}";
 
     echo -e "\n   Menu -> Add a site:\n";
     while [[ -z "$domain" ]]; do
@@ -1792,61 +1792,60 @@ get_lets_encrypt_certificate(){
     done
 }
 
-enable_or_disable_redirect_http_to_https(){
-  clear;
-  list_sites;
+configure_seo_redirects() {
+  local site_path site key current answer index doc_root=""
+  local -a options=(force_https remove_www add_slash merge_slashes remove_empty_query remove_trailing_space remove_index)
+  local -A labels=(
+    [force_https]="Force HTTPS except for private IPv4 networks and 127.0.0.1"
+    [remove_www]="Redirect www to HTTPS without www"
+    [add_slash]="Add a trailing slash"
+    [merge_slashes]="Merge repeated slashes"
+    [remove_empty_query]="Remove an empty trailing ?"
+    [remove_trailing_space]="Remove trailing /%20/"
+    [remove_index]="Remove final index.php or index.html"
+  )
+  local -A values=()
+  local -a args=()
 
-  site=$BS_DEFAULT_SITE_NAME;
-  path_site_from_links=$BS_PATH_DEFAULT_SITE
-
-  echo -e "\n   Enable or Disable redirecting HTTP to HTTPS:\n";
-
-  read_by_def "  Enter path to site (default: $path_site_from_links): " path_site_from_links $path_site_from_links;
-
-        # Extract domain name from link
-        site=$(basename "$path_site_from_links")
-
-  while [[ -z "$site" ]] || ! [[ " ${ARR_ALL_USERS_DIR_SITES[*]} " =~ " $site " ]]; do
-
-      if [ -z "$site" ]; then
-        echo "   Incorrect site dir! Please enter site dir";
-        read_by_def "   Enter site dir: " site "${site}";
-      elif ! [[ " ${ARR_ALL_USERS_DIR_SITES[*]} " =~ " $site " ]]; then
-        site='';
-        echo "   Domain does not exist! You can use exists domain";
-        read_by_def "   Enter site dir: " site "${site}";
+  clear
+  list_sites
+  echo "   Configure SEO redirects (308)"
+  read_by_def "   Enter path to site (default: $BS_PATH_DEFAULT_SITE): " site_path "$BS_PATH_DEFAULT_SITE"
+  site=$(basename "$site_path")
+  for index in "${!ARR_ALL_USERS_DIR_SITES[@]}"; do
+    if [[ "${ARR_ALL_USERS_DIR_SITES[$index]}" == "$site" ]]; then
+      doc_root=${ARR_ALL_USERS_DIR_SITES_DATA[$index,doc_root]}
+      if [[ "$site_path" == "$site" || "${site_path%/}" == "$doc_root" ]]; then
+        break
       fi
-  done
-
-  current_state='disabled';
-  action='enable';
-
-  local index=0
-  while [[ -n "${ARR_ALL_USERS_DIR_SITES_DATA["${index}_dir"]}" ]]; do
-    if [[ "${ARR_ALL_USERS_DIR_SITES_DATA["${index}_dir"]}" == "$site" ]]; then
-      if [[ "${ARR_ALL_USERS_DIR_SITES_DATA[$index,is_https]}" == "Y" ]]; then
-        current_state='enabled';
-        action='disable';
-      fi
-      break;
+      doc_root=""
     fi
-    ((index++))
   done
+  if [[ ! "$site" =~ ^[[:alnum:]_][[:alnum:]_.-]*$ || -z "$doc_root" || ! -d "$BS_PATH_NGINX/site_settings/$site" ]]; then
+    echo "   Site or Nginx settings not found."
+    press_any_key_to_return_menu
+    return
+  fi
 
-    echo "   Your site $site redirecting HTTP to HTTPS status: $current_state";
-
-    extract_username_from_path
-
-    path_site="$BS_PATH_SITES/$site"
-
-  while true; do
-    read -r -p "   Do you really want to $action redirect HTTP to HTTPS? (Y/N): " answer
-    case $answer in
-      [Yy]* ) action_enable_or_disable_redirect_http_to_https; break;;
-      [Nn]* ) break;;
-      * ) echo "   Please enter Y or N.";;
-    esac
+  read_site_seo_redirects "$site" "$doc_root" values
+  if [[ -f "$doc_root/.htsecure" ]]; then
+    echo "   Applying these settings will move .htsecure to .htsecure.disabled."
+  fi
+  for key in "${options[@]}"; do
+    current=${values[$key]:-N}
+    while true; do
+      read -r -p "   ${labels[$key]} (Y/N) [$current]: " answer || return
+      answer=${answer:-$current}
+      case "${answer^^}" in
+        Y|N) args+=("seo_$key=${answer^^}"); break ;;
+        *) echo "   Please enter Y or N." ;;
+      esac
+    done
   done
+  read -r -p "   Apply SEO redirects for $site? (Y/N): " answer || return
+  if [[ "${answer^^}" == Y ]]; then
+    action_configure_seo_redirects "$site" "$doc_root" "${args[*]}"
+  fi
 }
 
 enable_or_disable_bot_blocker(){

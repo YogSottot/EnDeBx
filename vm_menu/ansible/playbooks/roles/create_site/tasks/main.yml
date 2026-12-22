@@ -391,6 +391,9 @@
     group: root
     mode: '644'
 
+- name: Configure SEO redirects for the new site
+  ansible.builtin.include_tasks: "tasks/seo_redirects.yaml"
+
 - name: Copying ssl_default.conf to ssl_{{ domain }}.conf
   ansible.builtin.copy:
     src: "nginx_files/ssl_conf/ssl_default.conf"

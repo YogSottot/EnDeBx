@@ -1,0 +1,29 @@
+---
+- name: Validate Nginx configuration
+  ansible.builtin.command: "{{ service_nginx_name }} -t"
+  changed_when: false
+
+- name: Reload Nginx
+  ansible.builtin.service:
+    name: "{{ service_nginx_name }}"
+    state: reloaded
+
+# The legacy HTTP include returns 301 before per-site SEO rules are evaluated.
+- name: Check for the legacy HTTPS marker
+  ansible.builtin.stat:
+    path: "{{ path_site }}/.htsecure"
+    get_checksum: false
+    get_mime: false
+  register: seo_legacy_marker
+
+- name: Retire the legacy HTTPS marker after a successful reload
+  ansible.builtin.command:
+    argv:
+      - mv
+      - --backup=numbered
+      - --no-target-directory
+      - --
+      - "{{ path_site }}/.htsecure"
+      - "{{ path_site }}/.htsecure.disabled"
+    removes: "{{ path_site }}/.htsecure"
+  when: seo_legacy_marker.stat.isreg | default(false) or seo_legacy_marker.stat.islnk | default(false)

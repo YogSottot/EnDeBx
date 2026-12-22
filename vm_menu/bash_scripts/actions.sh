@@ -24,8 +24,6 @@ trap 'rc=$?; if [[ ${FUNCNAME[0]-} == action_* ]]; then show_action_error "${rc}
 action_create_site(){
   pb=$(realpath "$dir/${BS_PATH_ANSIBLE_PLAYBOOKS}/${BS_ANSIBLE_PB_CREATE_SITE}")
 
-  pb_redirect_http_to_https=$(realpath "$dir/${BS_PATH_ANSIBLE_PLAYBOOKS}/${BS_ANSIBLE_PB_ENABLE_OR_DISABLE_REDIRECT_HTTP_TO_HTTPS}")
-
   run_ansible_playbook "${pb}" "${BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS}" \
   -e "domain=${domain} \
   default_domain=${BS_DEFAULT_SITE_NAME} \
@@ -58,6 +56,13 @@ action_create_site(){
 
   site_links_resources=$(IFS=,; echo "${BS_SITE_LINKS_RESOURCES[*]}") \
   download_bitrixsetup=${BX_DOWNLOAD_BITRIXSETUP} \
+  seo_force_https=${redirect_to_https} \
+  seo_remove_www=${BS_SEO_REMOVE_WWW} \
+  seo_add_slash=${BS_SEO_ADD_SLASH} \
+  seo_merge_slashes=${BS_SEO_MERGE_SLASHES} \
+  seo_remove_empty_query=${BS_SEO_REMOVE_EMPTY_QUERY} \
+  seo_remove_trailing_space=${BS_SEO_REMOVE_TRAILING_SPACE} \
+  seo_remove_index=${BS_SEO_REMOVE_INDEX} \
   download_bitrix_install_files_new_site=$(IFS=,; echo "${BS_DOWNLOAD_BITRIX_INSTALL_FILES_NEW_SITE[*]}") \
   timeout_download_bitrix_install_files_new_site=${BS_TIMEOUT_DOWNLOAD_BITRIX_INSTALL_FILES_NEW_SITE} \
 
@@ -88,8 +93,6 @@ action_create_site(){
   push_server_config=${BS_PUSH_SERVER_CONFIG} \
   push_server_bx_settings=${push_server_bx_settings} \
 
-  pb_redirect_http_to_https=${pb_redirect_http_to_https} \
-
   php_version=${new_version_php} \
   php_current_default_version=${default_version} \
   php_enable_php_fpm_xdebug=$((php_enable_php_fpm_xdebug == 1)) \
@@ -103,8 +106,6 @@ action_create_site(){
 
 action_edit_site(){
   pb=$(realpath "$dir/${BS_PATH_ANSIBLE_PLAYBOOKS}/${BS_ANSIBLE_PB_EDIT_SITE}")
-
-  pb_redirect_http_to_https=$(realpath "$dir/${BS_PATH_ANSIBLE_PLAYBOOKS}/${BS_ANSIBLE_PB_ENABLE_OR_DISABLE_REDIRECT_HTTP_TO_HTTPS}")
 
   run_ansible_playbook "${pb}" "${BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS}" \
   -e "domain=${domain} \
@@ -146,8 +147,6 @@ action_edit_site(){
   bx_cron_logs_path_dir=${BS_BX_CRON_LOGS_PATH_DIR} \
   bx_cron_logs_path_file=${BS_BX_CRON_LOGS_PATH_FILE} \
 
-  pb_redirect_http_to_https=${pb_redirect_http_to_https} \
-
   php_version=${new_version_php} \
   php_current_default_version=${default_version} \
   php_enable_php_fpm_xdebug=$((php_enable_php_fpm_xdebug == 1)) \
@@ -185,22 +184,12 @@ action_get_lets_encrypt_certificate(){
   press_any_key_to_return_menu;
 }
 
-action_enable_or_disable_redirect_http_to_https(){
-  pb=$(realpath "$dir/${BS_PATH_ANSIBLE_PLAYBOOKS}/${BS_ANSIBLE_PB_ENABLE_OR_DISABLE_REDIRECT_HTTP_TO_HTTPS}")
-
-  run_ansible_playbook "${pb}" $BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS \
-  -e "path_site=${path_site} \
-
-  user_server_sites=${BS_USER_SERVER_SITES} \
-  group_user_server_sites=${BS_GROUP_USER_SERVER_SITES} \
-  default_user_server_sites=${BS_DEFAULT_USER_SERVER_SITES} \
-
-  permissions_sites_files=${BS_PERMISSIONS_SITES_FILES} \
-
-  domain=${site} \
-  action=${action}"
-
-  press_any_key_to_return_menu;
+action_configure_seo_redirects() {
+  local pb
+  pb=$(realpath "$dir/$BS_PATH_ANSIBLE_PLAYBOOKS/$BS_ANSIBLE_PB_SEO_REDIRECTS")
+  run_ansible_playbook "$pb" "${BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS}" \
+    -e "domain=$1 path_site=$2 path_nginx=$BS_PATH_NGINX service_nginx_name=$BS_SERVICE_NGINX_NAME $3"
+  press_any_key_to_return_menu
 }
 
 action_enable_or_disable_bot_blocker(){

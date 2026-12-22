@@ -20,6 +20,16 @@ BS_EXCLUDED_DIRS_SITES=(".bx_temp" "temp" "tmp" "test" ".ssh" "bitrixenv_error")
 BS_SITE_LINKS_RESOURCES=("local" "bitrix" "upload" "images")
 BS_SERVER_TIMEZONE="Europe/Moscow"
 BX_DOWNLOAD_BITRIXSETUP="N"
+
+# SEO redirects for new sites (Y/N)
+BS_SEO_FORCE_HTTPS="N"
+BS_SEO_REMOVE_WWW="N"
+BS_SEO_ADD_SLASH="N"
+BS_SEO_MERGE_SLASHES="N"
+BS_SEO_REMOVE_EMPTY_QUERY="N"
+BS_SEO_REMOVE_TRAILING_SPACE="N"
+BS_SEO_REMOVE_INDEX="N"
+
 BS_DOWNLOAD_BITRIX_INSTALL_FILES_NEW_SITE=(
   "https://www.1c-bitrix.ru/download/scripts/bitrixsetup.php"
   "https://www.1c-bitrix.ru/download/scripts/restore.php"
@@ -72,8 +82,8 @@ BS_PATH_ANSIBLE_PLAYBOOKS="../ansible/playbooks"
 
 # Ansible playbooks names
 BS_ANSIBLE_PB_CREATE_SITE="create_site.yaml"
+BS_ANSIBLE_PB_SEO_REDIRECTS="configure_seo_redirects.yaml"
 BS_ANSIBLE_PB_GET_LETS_ENCRYPT_CERTIFICATE="get_lets_encrypt_certificate.yaml"
-BS_ANSIBLE_PB_ENABLE_OR_DISABLE_REDIRECT_HTTP_TO_HTTPS="enable_or_disable_redirect_http_to_https.yaml"
 BS_ANSIBLE_PB_INSTALL_NEW_FULL_ENVIRONMENT="install_new_full_environment_fpm.yaml"
 BS_ANSIBLE_PB_SETTINGS_SMTP_SITES="settings_smtp_sites.yaml"
 BS_ANSIBLE_PB_INSTALL_OR_DELETE_NETDATA="install_or_delete_netdata.yaml"

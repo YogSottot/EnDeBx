@@ -53,9 +53,11 @@ Use `make menu-certs` to issue or re-issue certificates for these four
 domains on an already prepared stand without recreating the sites.
 Use `make menu-php-version` to install the latest available PHP version on the
 stand and set it as the global default through menu.sh.
-Use `make menu-site-options` to test menu-driven toggles for redirect HTTP to
-HTTPS, block/unblock access by IP, Basic Auth in nginx, and Bot Blocker on the
-full test site.
+Use `make menu-site-options` to toggle HTTPS through `5) Configure SEO redirects`
+and check IP blocking, Basic Auth in nginx, and Bot Blocker on the full test site.
+Use `make check-seo-redirects` locally with Python 3, PyYAML, ansible-playbook
+and nginx with the HTTP RealIP module on PATH. It creates temporary site settings, preserves custom redirects
+and checks HTTP status and Location headers on a loopback port.
 Use `make menu-ftp` to create and delete a Pure-FTPd virtual user on the
 default site directory through menu.sh.
 Use `make menu-smtp` to configure SMTP for the default site through menu.sh

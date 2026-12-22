@@ -24,7 +24,7 @@
 - [Edit existing website](menu/2-site-management/edit-site.md) - смена PHP, `xdebug`, `.htaccess`, `nginx-composite from files`, повторная настройка Let's Encrypt и редиректа.
 - [Delete site](menu/2-site-management/delete-site.md) - удаление `full` и `link`-сайтов.
 - [Configure Let's Encrypt certificate](menu/2-site-management/lets-encrypt.md) - выпуск или перевыпуск сертификата отдельно от сценария создания сайта.
-- [Enable/Disable redirect HTTP to HTTPS](menu/2-site-management/http-to-https.md) - отдельное управление редиректом.
+- [Configure SEO redirects](menu/2-site-management/http-to-https.md) — настройка HTTPS, www и нормализации URL для каждого сайта.
 - [Block/Unblock access by IP](menu/2-site-management/ip-blocking.md) - закрытие прямого доступа к серверу по IP.
 - [Enable/Disable Basic Auth in nginx](menu/2-site-management/basic-auth.md) - базовая авторизация на уровне фронта.
 - [Enable/Disable Bot Blocker in nginx](menu/2-site-management/bot-blocker.md) - per-site интеграция с `nginx-ultimate-bad-bot-blocker`.

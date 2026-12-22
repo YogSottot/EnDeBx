@@ -269,6 +269,9 @@
         group: root
         mode: '644'
 
+    - name: Configure SEO redirects for the initial site
+      ansible.builtin.import_tasks: tasks/seo_redirects.yaml
+
     - name: Restarting Nginx
       ansible.builtin.systemd:
         name: "{{ service_nginx_name }}"

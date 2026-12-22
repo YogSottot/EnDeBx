@@ -42,7 +42,6 @@ source /root/.env.menu
 
 feature=$1
 domain="${TEST_MENU_FULL_DOMAIN}"
-site_root="${TEST_MENU_FULL_PATH}"
 basic_auth_conf="${BS_PATH_NGINX}/site_settings/${domain}/basic_auth.conf"
 htpasswd_file="${BS_PATH_NGINX}/site_settings/${domain}/.htpasswd"
 bots_block_conf="${BS_PATH_NGINX}/site_settings/${domain}/bots_block.conf"
@@ -50,13 +49,6 @@ ip_conf="${BS_PATH_NGINX_SITES_CONF}/bx_ext_ip.conf"
 ip_link="${BS_PATH_NGINX_SITES_ENABLED}/bx_ext_ip.conf"
 
 case "$feature" in
-  redirect)
-    if [ -f "${site_root}/.htsecure" ]; then
-      echo enabled
-    else
-      echo disabled
-    fi
-    ;;
   ipblock)
     if [ -e "$ip_conf" ] || [ -L "$ip_link" ]; then
       echo enabled
@@ -107,11 +99,11 @@ ip_link="${BS_PATH_NGINX_SITES_ENABLED}/bx_ext_ip.conf"
 
 case "$feature" in
   redirect)
-    if [ "$expected_state" = enabled ]; then
-      test -f "${site_root}/.htsecure"
-    else
-      test ! -e "${site_root}/.htsecure"
-    fi
+    test ! -e "$site_root/.htsecure"
+    settings=$(grep -lFx '# Managed by EnDeBx: SEO redirects' "$BS_PATH_NGINX/site_settings/$domain"/redirects*.conf)
+    flag=0
+    if [ "$expected_state" = enabled ]; then flag=1; fi
+    grep -Fxq "set \$seo_force_https $flag;" "$settings"
     ;;
   ipblock)
     if [ "$expected_state" = enabled ]; then
@@ -193,8 +185,11 @@ source /root/.env.menu
 test -d "${TEST_MENU_FULL_PATH}"
 REMOTE
 
-echo "Testing redirect HTTP to HTTPS toggle"
-test_toggle_feature redirect
+echo "Testing HTTPS through Configure SEO redirects"
+run_site_option_action redirect enable
+validate_feature_state redirect enabled
+run_site_option_action redirect disable
+validate_feature_state redirect disabled
 
 echo "Testing block/unblock access by IP toggle"
 test_toggle_feature ipblock

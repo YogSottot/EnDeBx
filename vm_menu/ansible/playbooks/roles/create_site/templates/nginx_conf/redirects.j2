@@ -1,0 +1,10 @@
+# Managed by EnDeBx: SEO redirects
+set $seo_force_https {{ (seo_force_https | default('N') | upper == 'Y') | int }};
+set $seo_remove_www {{ (seo_remove_www | default('N') | upper == 'Y') | int }};
+set $seo_add_slash {{ (seo_add_slash | default('N') | upper == 'Y') | int }};
+set $seo_merge_slashes {{ (seo_merge_slashes | default('N') | upper == 'Y') | int }};
+set $seo_remove_empty_query {{ (seo_remove_empty_query | default('N') | upper == 'Y') | int }};
+set $seo_remove_trailing_space {{ (seo_remove_trailing_space | default('N') | upper == 'Y') | int }};
+set $seo_remove_index {{ (seo_remove_index | default('N') | upper == 'Y') | int }};
+
+include custom_conf.d/section_listen_http_and_https/seo/canonical-redirect.conf;
