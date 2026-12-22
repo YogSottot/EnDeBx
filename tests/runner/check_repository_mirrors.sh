@@ -86,9 +86,11 @@ fi
 )
 
 # Standalone entrypoints need the same bootstrap before the helper exists.
-for script in update_menu.sh install_full_environment_fpm.sh \
+for script in install_full_environment_fpm.sh \
     repositories/bitrix-gt/security.sh repositories/bitrix-gt/reset_passwords.sh; do
     diff -u <(sed -n '/^endebx_clone() {/,/^}/p' "$root/vm_menu/helpers/repository.sh") \
         <(sed -n '/^endebx_clone() {/,/^}/p' "$root/$script")
 done
+diff -u <(sed -n '/^endebx_clone() {/,/^}/p' "$root/vm_menu/helpers/repository.sh" | sed 's@refs/heads/@refs/tags/@') \
+    <(sed -n '/^endebx_clone() {/,/^}/p' "$root/update_menu.sh")
 echo "Repository mirror checks passed"

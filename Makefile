@@ -11,6 +11,11 @@
 
 .PHONY: check-percona-versions check-seo-redirects check-repository-mirrors
 
+.PHONY: check-menu-releases
+
+check-menu-releases:
+	python3 tests/runner/check_menu_releases.py
+
 check-repository-mirrors:
 	bash tests/runner/check_repository_mirrors.sh
 

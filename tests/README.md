@@ -1,5 +1,9 @@
 # Test Scaffolding
 
+Use `make check-menu-releases` to check release tag selection, OS version limits,
+mirror fallback, missing tags, exclusion of commits after a tag and menu notices.
+Requires Python 3, Git and Bash; no network or VM needed.
+
 Use `make check-repository-mirrors` to check repository fallback order, the
 30-second availability timeout, clone/checkout failures, file download failures
 and standalone bootstrap consistency. Requires Bash; no network or VM needed.

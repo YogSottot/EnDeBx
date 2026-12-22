@@ -39,6 +39,9 @@ main_menu(){
       echo -e "          ${CURRENT_SERVER_IP}\n";
     fi
     echo -e "${msg_new_version_menu}";
+    if [[ -s /tmp/menu_support_ended.tmp ]]; then
+      printf '          %s\n' "$(cat /tmp/menu_support_ended.tmp)"
+    fi
     echo "          1) List of sites dirs";
     echo "          2) Add/Change site";
     echo "          3) Add/Remove FTP user";

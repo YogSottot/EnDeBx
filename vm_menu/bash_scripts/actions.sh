@@ -228,46 +228,44 @@ action_emulate_bitrix_vm(){
 }
 
 action_check_new_version_menu(){
-  local file_temp_config="/tmp/configs.tmp"
+  local file_temp_config="/tmp/menu_release_info.tmp"
   local file_new_version="/tmp/new_version_menu.tmp"
+  local file_support="/tmp/menu_support_ended.tmp"
+  local current_time file_time diff update_script release_info new_version limit
 
-  if [[ -z ${BS_REPOSITORY_URL_FILE_VERSION} ]] || [[ -z ${BS_REPOSITORY_URL} ]] || [[ -z ${BS_CHECK_UPDATE_MENU_MINUTES} ]]; then
-      rm -f "${file_new_version}"
+  if [[ -z ${BS_URL_SCRIPT_UPDATE_MENU} ]] || [[ -z ${BS_REPOSITORY_URL} ]] || [[ -z ${BS_CHECK_UPDATE_MENU_MINUTES} ]]; then
+      rm -f "${file_new_version}" "${file_support}"
       return;
   fi
 
-  if [ -f "${file_temp_config}" ]; then
-    current_time=$(date +%s)
-    file_time=$(stat -c %Y "${file_temp_config}")
-    diff=$((current_time - file_time))
-    if [ ! $diff -lt $(($BS_CHECK_UPDATE_MENU_MINUTES * 60)) ]; then
-      if ! endebx_download "${BS_REPOSITORY_URL_FILE_VERSION}" "${BS_BRANCH_UPDATE_MENU}" \
-          "vm_menu/bash_scripts/config.sh" "${file_temp_config}"; then
-        rm -f "${file_new_version}"
-        return 1
-      fi
+  current_time=$(date +%s)
+  file_time=0
+  if [[ -f "$file_temp_config" ]]; then
+    file_time=$(stat -c %Y "$file_temp_config")
+  fi
+  diff=$((current_time - file_time))
+  if (( diff >= BS_CHECK_UPDATE_MENU_MINUTES * 60 )); then
+    update_script=$(mktemp) || return 1
+    if ! endebx_download "${BS_URL_SCRIPT_UPDATE_MENU}" "${BS_BRANCH_UPDATE_MENU}" \
+        "update_menu.sh" "$update_script" ||
+        ! release_info=$(bash "$update_script" --release-info); then
+      rm -f "$update_script" "$file_new_version" "$file_support" "$file_temp_config"
+      return 1
     fi
-    else
-      if ! endebx_download "${BS_REPOSITORY_URL_FILE_VERSION}" "${BS_BRANCH_UPDATE_MENU}" \
-          "vm_menu/bash_scripts/config.sh" "${file_temp_config}"; then
-        rm -f "${file_new_version}"
-        return 1
-      fi
+    rm -f "$update_script"
+    printf '%s\n' "$release_info" > "$file_temp_config"
   fi
 
-  if [ ! -f ${file_temp_config} ]; then
-    rm -f "${file_new_version}"
-    return;
+  new_version=$(head -n 1 "$file_temp_config")
+  limit=$(sed -n '2p' "$file_temp_config")
+  if [[ -n "$limit" ]]; then
+    printf 'Menu updates for this OS have ended. Last supported release: %s. Upgrade your OS to receive future menu releases.\n' "$limit" > "$file_support"
+  else
+    rm -f "$file_support"
   fi
-
-  new_version=$(grep 'BS_VERSION_MENU' ${file_temp_config} | awk -F'=' '{ print $2 }' | tr -d '"')
-
-  if [[ -z ${new_version} ]]; then
-    rm -f "${file_new_version}"
-    return;
-  fi
-
-  if [[ ${new_version} == ${BS_VERSION_MENU} ]]; then
+  new_version=${new_version#v}
+  new_version=${new_version%-stable}
+  if [[ -z "$new_version" ]] || ! dpkg --compare-versions "$new_version" gt "$BS_VERSION_MENU"; then
     rm -f "${file_new_version}"
     return;
   fi

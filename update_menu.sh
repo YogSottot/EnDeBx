@@ -14,7 +14,7 @@ endebx_clone() {
         [[ "$repository" == "$previous" ]] && continue
         previous="$repository"
         echo "Trying repository: $repository" >&2
-        if GIT_TERMINAL_PROMPT=0 timeout 30 git ls-remote --exit-code "$repository" "refs/heads/$branch" >/dev/null; then
+        if GIT_TERMINAL_PROMPT=0 timeout 30 git ls-remote --exit-code "$repository" "refs/tags/$branch" >/dev/null; then
             rm -rf -- "${destination:?}"
             if GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 clone \
                 --branch="$branch" --depth=1 --filter=blob:none --sparse \
@@ -30,8 +30,47 @@ endebx_clone() {
     return 1
 }
 
-readonly BRANCH="main"
 readonly REPO_URL="https://github.com/YogSottot/EnDeBx.git"
+
+# Empty values track the latest release; otherwise specify the final supported tag.
+declare -A LAST_SUPPORTED_MENU_TAG=(
+    ["debian:12"]=""
+    ["debian:13"]=""
+    ["ubuntu:24.04"]=""
+    ["ubuntu:26.04"]=""
+    ["astra:1.8"]=""
+)
+
+menu_release_info() {
+    local ID="" VERSION_ID="" repository tags tag os_key limit
+    # shellcheck source=/dev/null
+    source /etc/os-release
+    os_key="${ID}:${VERSION_ID}"
+    if [[ "$ID" == astra && "$VERSION_ID" == 1.8* ]]; then
+        os_key="astra:1.8"
+    fi
+    limit="${LAST_SUPPORTED_MENU_TAG[$os_key]:-}"
+    for repository in "$REPO_URL" \
+        "https://gitlab.com/YogSottot/EnDeBx.git" \
+        "https://gitverse.ru/YogSottot/EnDeBx.git" \
+        "https://gitflic.ru/project/yogsottot/endebx.git"; do
+        if ! tags=$(GIT_TERMINAL_PROMPT=0 timeout 30 git ls-remote --tags --refs "$repository"); then
+            continue
+        fi
+        tags=$(printf '%s\n' "$tags" | awk '{sub("refs/tags/", "", $2); print $2}' |
+            LC_ALL=C sort -Vr)
+        if [[ -n "$limit" ]]; then
+            tag=$(printf '%s\n' "$tags" | awk -v tag="$limit" '$0 == tag {print; exit}')
+        else
+            tag=$(printf '%s\n' "$tags" | awk '/^v?[0-9]+\.[0-9]+\.[0-9]+(-stable)?$/ {print; exit}')
+        fi
+        [[ -n "$tag" ]] || continue
+        printf '%s\n%s\n' "$tag" "$limit"
+        return 0
+    done
+    echo "Unable to find a supported EnDeBx release tag" >&2
+    return 1
+}
 
 readonly DIR_NAME="vm_menu"
 readonly DEST_DIR="/root"
@@ -80,7 +119,7 @@ backup_menu() {
 clone_repo() {
     rm -rf "${TMP_CLONE_DIR}"
 
-    endebx_clone "${BRANCH}" "${TMP_CLONE_DIR}" "${DIR_NAME}" "${REPO_URL}"
+    endebx_clone "${MENU_TAG}" "${TMP_CLONE_DIR}" "${DIR_NAME}" "${REPO_URL}"
     cd "${TMP_CLONE_DIR}"
 }
 
@@ -368,8 +407,12 @@ EOF
 
 main() {
     require_root
-    backup_menu
+    local release_info MENU_TAG
+    release_info=$(menu_release_info) || die "Release selection failed"
+    MENU_TAG=${release_info%%$'\n'*}
+    log "Selected menu release: $MENU_TAG"
     clone_repo
+    backup_menu
     deploy_menu
     load_config
     fix_fzf_key_bindings
@@ -395,4 +438,10 @@ main() {
     log "Menu updated! Backup archive old menu: ${archive}";
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    if [[ "${1:-}" == --release-info ]]; then
+        menu_release_info
+    else
+        main "$@"
+    fi
+fi
