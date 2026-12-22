@@ -24,11 +24,48 @@
       Architectures: amd64
       Signed-By: {{ opensearch_keyring_path }}
 
-- name: Install matching OpenSearch Dashboards package
+- name: Refresh apt cache for OpenSearch Dashboards
   ansible.builtin.apt:
-    name: "opensearch-dashboards={{ opensearch_dashboards_cluster_info.json.version.number }}"
-    state: present
     update_cache: true
+
+- name: List available OpenSearch Dashboards packages
+  ansible.builtin.command: apt-cache madison opensearch-dashboards
+  register: opensearch_dashboards_packages
+  changed_when: false
+  check_mode: false
+
+- name: Find OpenSearch Dashboards releases in the same major and minor series
+  ansible.builtin.set_fact:
+    opensearch_dashboards_series: "{{ series }}"
+    opensearch_dashboards_versions: >-
+      {{ opensearch_dashboards_packages.stdout_lines
+         | map('split', '|') | map(attribute=1) | map('trim')
+         | select('match', '^' ~ (series | regex_escape) ~ '[.][0-9]+$') | list }}
+  vars:
+    series: "{{ opensearch_dashboards_cluster_info.json.version.number.split('.')[:2] | join('.') }}"
+
+- name: Require an OpenSearch Dashboards package in the cluster series
+  ansible.builtin.assert:
+    that:
+      - opensearch_dashboards_versions | length > 0
+    fail_msg: >-
+      No OpenSearch Dashboards {{ opensearch_dashboards_series }}.x package is available
+      for OpenSearch {{ opensearch_dashboards_cluster_info.json.version.number }}.
+      Available packages: {{ opensearch_dashboards_packages.stdout | default('none', true) }}
+
+- name: Prefer the exact OpenSearch version or the latest patch in the same series
+  ansible.builtin.set_fact:
+    opensearch_dashboards_package_version: >-
+      {{ cluster_version if cluster_version in opensearch_dashboards_versions
+         else opensearch_dashboards_series ~ '.' ~
+              (opensearch_dashboards_versions | map('split', '.') | map(attribute=2) | map('int') | max) }}
+  vars:
+    cluster_version: "{{ opensearch_dashboards_cluster_info.json.version.number }}"
+
+- name: Install OpenSearch Dashboards {{ opensearch_dashboards_package_version }} for OpenSearch {{ opensearch_dashboards_cluster_info.json.version.number }}
+  ansible.builtin.apt:
+    name: "opensearch-dashboards={{ opensearch_dashboards_package_version }}"
+    state: present
 
 - name: Read built-in OpenSearch Dashboards role permissions
   ansible.builtin.uri:

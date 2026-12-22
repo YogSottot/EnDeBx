@@ -155,7 +155,13 @@ case "$feature" in
       test -x /usr/local/sbin/maldet
       test -d /usr/local/maldetect
       test -f /usr/local/maldetect/conf.maldet
-      test -x /usr/local/bin/yr
+      if [ -e /usr/local/bin/yr ]; then
+        test "$(/usr/local/bin/yr --version)" = "yara-x-cli 1.22.0"
+        test -s /etc/bash_completion.d/yara
+      else
+        package_installed yara
+        /usr/bin/yara --version
+      fi
       test -x /usr/local/sbin/update-yara-x
       test -x /etc/cron.weekly/update-yara-x
       if [ "${BS_SETUP_MALDET_MONITORING_SERVICE}" = "Y" ]; then

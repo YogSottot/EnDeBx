@@ -226,12 +226,23 @@ validate_opensearch_access() (
   trap - EXIT
 )
 
+validate_opensearch_dashboards_versions() {
+  local cluster dashboards
+  cluster=$(dpkg-query -W -f='${Version}' opensearch)
+  dashboards=$(dpkg-query -W -f='${Version}' opensearch-dashboards)
+  if [[ ! "$cluster" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! "$dashboards" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ||
+        "${cluster%.*}" != "${dashboards%.*}" ]]; then
+    echo "Expected matching major.minor versions, got OpenSearch $cluster and Dashboards $dashboards" >&2
+    return 1
+  fi
+}
+
 validate_opensearch_dashboards() {
   local nginx_config="/etc/${BS_SERVICE_NGINX_NAME}/custom_conf.d/section_listen_http_and_https/opensearch.conf"
 
   if [ "$opensearch_dashboards_expected" = Y ]; then
     package_installed opensearch-dashboards
-    test "$(dpkg-query -W -f='${Version}' opensearch-dashboards)" = "$(dpkg-query -W -f='${Version}' opensearch)"
+    validate_opensearch_dashboards_versions
     test -f /etc/apt/sources.list.d/opensearch-dashboards.sources
     test -f "$nginx_config"
     grep -q 'location \^~ /opensearch/' "$nginx_config"
@@ -426,7 +437,10 @@ case "$feature" in
       test "$(systemctl is-enabled docker.service)" = masked
       test "$(systemctl is-enabled docker.socket)" = masked
       test -z "$(getent group docker | cut -d: -f4)"
-      docker_user=$(awk -F: '$3 >= 1000 && $3 != 65534 && $1 != "nobody" {print $1; exit}' /etc/passwd)
+      source /root/vm_menu/bash_scripts/utils.sh
+      mapfile -t docker_users < <(list_docker_rootless_users)
+      test "${#docker_users[@]}" -gt 0
+      docker_user=${docker_users[0]}
       docker_uid=$(id -u "$docker_user")
       runuser -u "$docker_user" -- env XDG_RUNTIME_DIR="/run/user/$docker_uid" \
         DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$docker_uid/bus" \

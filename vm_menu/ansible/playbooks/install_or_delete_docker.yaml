@@ -36,6 +36,9 @@
           - docker_rootless_user in ansible_facts.getent_passwd
           - ansible_facts.getent_passwd[docker_rootless_user][1] | int >= 1000
           - ansible_facts.getent_passwd[docker_rootless_user][1] | int != 65534
+          - ansible_facts.getent_passwd[docker_rootless_user][4] is abs
+          - ansible_facts.getent_passwd[docker_rootless_user][4] is directory
+        fail_msg: "Rootless Docker requires a regular local user with an existing home directory."
       when: docker_action == 'INSTALL'
 
     - name: Remove legacy Docker group access

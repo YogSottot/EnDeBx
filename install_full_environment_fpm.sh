@@ -591,20 +591,6 @@ else
   systemctl restart apache2.service
 fi
 
-# shellcheck source=/dev/null
-source "$DEST_DIR_MENU/$DIR_NAME_MENU/helpers/repository.sh"
-
-# fix cloudflare ip detection
-endebx_download "https://raw.githubusercontent.com/YogSottot/EnDeBx/${BRANCH}/repositories/bitrix-gt/cloudflare_ip_updater.sh" \
-    "$BRANCH" "repositories/bitrix-gt/cloudflare_ip_updater.sh" "/etc/cron.monthly/cloudflare_ip_updater.sh"
-chmod +x /etc/cron.monthly/cloudflare_ip_updater.sh
-/etc/cron.monthly/cloudflare_ip_updater.sh
-mkdir -p /opt/backup/
-endebx_download "https://raw.githubusercontent.com/YogSottot/EnDeBx/${BRANCH}/repositories/bitrix-gt/cloudflare_firewalld.sh" \
-    "$BRANCH" "repositories/bitrix-gt/cloudflare_firewalld.sh" "/opt/backup/cloudflare_firewalld.sh"
-chmod +x /opt/backup/cloudflare_firewalld.sh
-touch /opt/backup/cloudflare_custom_ip.txt
-
 # fix services
 systemctl restart php"${BX_PHP_DEFAULT_VERSION}"-fpm.service
 systemctl try-restart postfix.service

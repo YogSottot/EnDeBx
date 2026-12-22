@@ -11,13 +11,32 @@
 
 .PHONY: check-percona-versions check-seo-redirects check-repository-mirrors
 
+.PHONY: check-cloudflare-ips check-maldet-yara
+
 .PHONY: check-menu-releases
+
+.PHONY: release public_release check-release
 
 check-menu-releases:
 	python3 tests/runner/check_menu_releases.py
 
+release:
+	bash tools/release.sh create
+
+public_release:
+	bash tools/release.sh publish
+
+check-release:
+	python3 tests/runner/check_release.py
+
 check-repository-mirrors:
 	bash tests/runner/check_repository_mirrors.sh
+
+check-cloudflare-ips:
+	bash tests/runner/check_cloudflare_ips.sh
+
+check-maldet-yara:
+	python3 tests/runner/check_maldet_yara.py
 
 check-percona-versions:
 	python3 tests/runner/check_percona_versions.py
@@ -51,7 +70,13 @@ RUN_ID ?= $(shell date +%Y%m%d-%H%M%S)
 help:
 	@printf '%s\n' \
 	'Targets:' \
+	'  release         - create a local annotated tag from BS_VERSION_MENU' \
+	'  public_release  - push the prepared release tag to origin' \
+	'  check-release   - test release creation and publication locally' \
+	'  check-menu-releases - check release selection and OS support limits locally' \
 	'  check-seo-redirects - check per-site SEO redirects with local Ansible and nginx' \
+	'  check-cloudflare-ips - check the Cloudflare extension and nginx updates locally' \
+	'  check-maldet-yara - check YARA-X updates and CPU compatibility fallback locally' \
 	'  check-percona-versions - check installer and MySQL menu version restrictions locally' \
 	'  check-certbot-virtualenv - check Certbot virtualenv creation and repair locally' \
 	'  check-postgresql-virtualenv - check PostgreSQL virtualenv creation and repair locally' \

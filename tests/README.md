@@ -1,8 +1,21 @@
 # Test Scaffolding
 
+Use `make check-release` to verify version detection, dirty-tree and duplicate-tag
+checks, annotated tags and publication to a temporary bare Git repository.
+The test checks that other tags and branches stay local and conflicting tags are preserved.
+It also verifies that GitHub Release notes preserve Markdown for the exact tag
+and reject missing, duplicate or empty changelog sections.
+Requires Python 3.8+, Git, Make and Bash; no network or VM needed.
+
 Use `make check-menu-releases` to check release tag selection, OS version limits,
 mirror fallback, missing tags, exclusion of commits after a tag and menu notices.
 Requires Python 3, Git and Bash; no network or VM needed.
+
+Use `make check-cloudflare-ips` to check the optional Cloudflare extension under
+`8 → 10`, cancellation, repeated installation, IPv4/IPv6 validation, retries,
+warnings and nginx rollback. The test verifies that initial installation skips
+Cloudflare and that the menu leaves firewall rules and custom IPs intact.
+Requires Bash and Python 3, with no network or VM.
 
 Use `make check-repository-mirrors` to check repository fallback order, the
 30-second availability timeout, clone/checkout failures, file download failures
@@ -31,7 +44,7 @@ installed server, missing archive and invalid checksum. Requires Python 3, PyYAM
 `ansible-playbook`; uses a local HTTP fixture and temporary directories, no VM.
 
 Docker в `make menu-extensions` проверяется в rootless-режиме: при выборе из списка runner выбирает первого пользователя. Проверяются пользовательский демон, `docker info` с признаком `rootless`, маски системных служб и отсутствие дополнительных участников группы `docker`.
-Локальная проверка выбора пользователя без установки: `bash tests/runner/check_docker_rootless_menu.sh` (один/несколько/нет пользователей, неверный ввод, отмена и EOF).
+Команда `bash tests/runner/check_docker_rootless_menu.sh` проверяет выбор пользователя, неверный ввод, отмену и EOF. Затем `ansible-playbook --check` проверяет поиск юнитов Docker у пользователей с существующим и отсутствующим домашним каталогом и у `ftp` с домашним путём `/dev/null`. Службы и пакеты не изменяются.
 
 This directory contains a local `OpenTofu + SSH` scaffold for EnDeBx test stands in VMmanager.
 
@@ -103,8 +116,8 @@ The OpenSearch check validates bulk document indexing and updating, search,
 and temporary index cleanup using the Bitrix user's credentials. It also
 checks individual bulk results, since HTTP 200 can contain document errors,
 and validates Bitrix search module options when the default site is installed.
-By default, this flow also installs Dashboards, checks the matching package
-version, service account, authenticated API and anonymous browser login page
+By default, this flow also installs Dashboards, checks that the major and minor
+versions match OpenSearch, and verifies the service account, authenticated API and anonymous browser login page
 at `/opensearch/app/login` through nginx, then verifies
 that deletion removes Dashboards and its nginx configuration. Set
 `TEST_MENU_OPENSEARCH_DASHBOARDS=N` in `.env.test` to test installation without
@@ -119,8 +132,10 @@ diagnostics. This target requires Python 3 and Bash, not SSH or a VM.
 Use `make check-opensearch-menu` for local tests of the confirmation order,
 Dashboards selection and defaults, cancellation, and deletion without the
 Dashboards question. This target does not require a VM.
-Use `make check-opensearch-dashboards` to execute the role's REST security
-and readiness tasks against a local HTTP fixture with a reserved
+Use `make check-opensearch-dashboards` to test exact package selection, fallback
+to the latest stable patch in the same series, missing versions and the E2E
+version check. It also executes the role's REST security and readiness tasks
+against a local HTTP fixture with a reserved
 `kibana_server` mapping. It checks copied service permissions, preservation
 of the built-in role and security configuration, and repeated execution.
 It also checks index creation blocks in default, persistent and transient
@@ -136,7 +151,12 @@ Use `make menu-snapd` to test menu-driven install and delete of Snapd.
 Use `make menu-security-settings` to apply and validate `Security settings ->
 SSH/Updates`.
 Use `make menu-security-tools` to test menu-driven install and delete of
-Crowdsec, Rkhunter, Linux Malware Detect and AIDE.
+Crowdsec, Rkhunter, Linux Malware Detect and AIDE. Maldet validation runs the
+installed scanner and checks the pinned YARA-X version 1.22.0 and Bash completion.
+Use `make check-maldet-yara` to test archive checksums, incompatible binaries,
+downgrade to 1.22.0, offline repeat runs, the distribution YARA fallback and
+error handling. It uses local fixtures and requires Python 3, PyYAML, Jinja2,
+Bash, curl, tar and ansible-playbook. It does not install system packages.
 Use `make menu-firewall` to add and delete a test firewalld port rule.
 Use `make menu-security` to run the full security menu coverage.
 Use `make menu-timezone` to switch the server timezone to an alternate value

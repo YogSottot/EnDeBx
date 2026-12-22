@@ -105,11 +105,12 @@ menu_install_extensions(){
     echo "          7) Install/Delete Docker";
     echo "          8) Install/Delete Snapd";
     echo "          9) Install/Delete mydumper";
+    echo "          10) Install/Update Cloudflare IP scripts";
 if [ "$OS_DISTRO" == ubuntu ] ; then
-    echo "          10) Install/Delete Deadsnakes PPA";
+    echo "          11) Install/Delete Deadsnakes PPA";
 fi
 if [ "$OS_DISTRO" == astra ] ; then
-    echo "          10) Install/Delete Debian repo on Astra Linux";
+    echo "          11) Install/Delete Debian repo on Astra Linux";
 fi
     echo "          0) Return to main menu";
     echo -e "\n\n";
@@ -127,7 +128,8 @@ fi
     "7") install_docker ;;
     "8") purge_snapd ;;
     "9") install_mydumper ;;
-    "10")
+    "10") install_cloudflare ;;
+    "11")
       if [ "$OS_DISTRO" == astra ] ; then
         install_debian_repo_on_astra_linux
       elif [ "$OS_DISTRO" == ubuntu ] ; then
@@ -2726,13 +2728,27 @@ function install_mydumper() {
   done
 }
 
+function install_cloudflare() {
+  local answer
+  clear
+  echo "   Update trusted Cloudflare networks in nginx and install the firewalld helper."
+  echo "   Firewall rules will not be changed."
+  while read -r -p "   Install or update Cloudflare IP scripts? (Y/N): " answer; do
+    case $answer in
+      [Yy]*) action_install_cloudflare; break ;;
+      [Nn]*) break ;;
+      *) echo "   Please enter Y or N." ;;
+    esac
+  done
+}
+
 function select_docker_rootless_user() {
   local -a users
   local choice i
   docker_rootless_user=""
-  mapfile -t users < <(awk -F: '$3 >= 1000 && $3 != 65534 && $1 != "nobody" {print $1}' /etc/passwd)
+  mapfile -t users < <(list_docker_rootless_users)
   if [ "${#users[@]}" -eq 0 ]; then
-    echo "   No local users with UID >= 1000 found. Create a regular user first."
+    echo "   No local users with UID >= 1000 and an existing home directory found."
     return 1
   fi
   if [ "${#users[@]}" -eq 1 ]; then

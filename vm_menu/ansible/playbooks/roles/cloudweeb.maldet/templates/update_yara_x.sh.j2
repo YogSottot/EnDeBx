@@ -1,70 +1,58 @@
 #!/usr/bin/env bash
 set -euo pipefail
+ulimit -c 0
 
-release_api_url="{{ maldet_yara_x_release_api_url }}"
-asset_name_pattern='{{ maldet_yara_x_asset_name_pattern }}'
+target_version="{{ maldet_yara_x_version }}"
+archive_sha256="{{ maldet_yara_x_sha256 }}"
 install_path="{{ maldet_yara_x_binary_path }}"
+completion_path="/etc/bash_completion.d/yara"
+asset_name="yara-x-v${target_version}-x86_64-unknown-linux-gnu.tar.gz"
+download_url="https://github.com/VirusTotal/yara-x/releases/download/v${target_version}/${asset_name}"
 
-release_json="$(curl -fsSL \
-  -H 'Accept: application/vnd.github+json' \
-  -H 'User-Agent: EnDeBx-YARA-X-Updater' \
-  "${release_api_url}")"
-
-mapfile -t release_meta < <(
-  printf '%s' "${release_json}" | python3 -c '
-import json
-import re
-import sys
-
-data = json.load(sys.stdin)
-tag = data.get("tag_name") or ""
-if tag.startswith("v"):
-    tag = tag[1:]
-
-pattern = re.compile(sys.argv[1])
-asset_name = ""
-download_url = ""
-
-for asset in data.get("assets", []):
-    candidate = asset.get("name") or ""
-    if pattern.match(candidate):
-        asset_name = candidate
-        download_url = asset.get("browser_download_url") or ""
-        break
-
-print(tag)
-print(asset_name)
-print(download_url)
-' "${asset_name_pattern}"
-)
-
-latest_version="${release_meta[0]:-}"
-asset_name="${release_meta[1]:-}"
-download_url="${release_meta[2]:-}"
-
-if [[ -z "${latest_version}" || -z "${asset_name}" || -z "${download_url}" ]]; then
-  echo "Unable to determine latest YARA-X release asset." >&2
-  exit 1
-fi
-
-current_version=""
-if [[ -x "${install_path}" ]]; then
-  current_version="$("${install_path}" --version 2>/dev/null | awk 'NR == 1 { print $2; exit }')"
-fi
-
-if [[ -n "${current_version}" && "${current_version}" == "${latest_version}" ]]; then
-  echo "OK: YARA-X is already up to date (${current_version})."
-  exit 0
-fi
-
-tmp_dir="$(mktemp -d)"
+tmp_dir="$(mktemp -d "$(dirname "$install_path")/.yara-x.XXXXXXXX")"
 cleanup() {
   rm -rf "${tmp_dir}"
 }
 trap cleanup EXIT
 
+printf '%s\n' 'rule smoke { condition: filesize > 0 }' > "$tmp_dir/smoke.yar"
+printf 'test\n' > "$tmp_dir/sample"
+
+probe_yr() {
+  local binary=$1 version
+  version=$("$binary" --version) || return $?
+  "$binary" completion bash > "$tmp_dir/completion" || return $?
+  "$binary" scan "$tmp_dir/smoke.yar" "$tmp_dir/sample" > "$tmp_dir/result" || return $?
+  [[ -s "$tmp_dir/completion" && -s "$tmp_dir/result" ]] || return 1
+  printf '%s\n' "${version##* }"
+}
+
+install_completion() {
+  if ! cmp -s "$tmp_dir/completion" "$completion_path"; then
+    install -Dm 0644 "$tmp_dir/completion" "$completion_path"
+    echo "UPDATED: Installed YARA-X bash completion."
+  fi
+}
+
+current_version=""
+if [[ -x "$install_path" ]]; then
+  if current_version=$(probe_yr "$install_path"); then
+    install_completion
+    if [[ "$current_version" == "$target_version" ]]; then
+      echo "OK: YARA-X is already up to date (${current_version})."
+      exit 0
+    fi
+  else
+    echo "WARNING: Installed YARA-X failed its self-test. Checking the release binary." >&2
+  fi
+fi
+
 archive_path="${tmp_dir}/${asset_name}"
 curl -fsSL -o "${archive_path}" "${download_url}"
+printf '%s  %s\n' "$archive_sha256" "$archive_path" | sha256sum --check --status || {
+  echo "YARA-X $target_version archive checksum mismatch." >&2
+  exit 1
+}
 tar -xzf "${archive_path}" -C "${tmp_dir}"
 
 yr_source_path="$(find "${tmp_dir}" -type f -name yr -print -quit)"
@@ -73,5 +61,27 @@ if [[ -z "${yr_source_path}" ]]; then
   exit 1
 fi
 
-install -o root -g root -m 0755 "${yr_source_path}" "${install_path}"
-echo "UPDATED: Installed YARA-X ${latest_version}."
+if candidate_version=$(probe_yr "$yr_source_path"); then
+  if [[ "$candidate_version" != "$target_version" ]]; then
+    echo "Expected YARA-X $target_version, got $candidate_version." >&2
+    exit 1
+  fi
+else
+  status=$?
+  if [[ "$status" == 132 ]]; then
+    echo "WARNING: YARA-X $target_version uses unsupported CPU instructions (SIGILL)." >&2
+    if [[ -n "$current_version" ]]; then
+      echo "Keeping working YARA-X $current_version." >&2
+      exit 0
+    fi
+    # Signal the role to install distribution YARA only when no working yr remains.
+    exit "$status"
+  fi
+  echo "YARA-X $target_version self-test failed (rc=$status)." >&2
+  exit 1
+fi
+
+install -m 0755 "$yr_source_path" "$tmp_dir/verified"
+mv -f -- "$tmp_dir/verified" "$install_path"
+install_completion
+echo "UPDATED: Installed YARA-X ${target_version}."

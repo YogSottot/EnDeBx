@@ -172,6 +172,62 @@ def check_login_probe(server_port, temp_dir):
         print(f"PASS: anonymous browser login page, HTTP {status}")
 
 
+def check_package_versions(tasks, run_tasks, fixture_bin):
+    start = next(i for i, task in enumerate(tasks) if task.get("register") == "opensearch_dashboards_packages")
+    end = next(i for i, task in enumerate(tasks)
+               if task.get("ansible.builtin.apt", {}).get("name", "").startswith("opensearch-dashboards="))
+    assert tasks[start - 1]["ansible.builtin.apt"]["update_cache"] is True
+    package = tasks[end]["ansible.builtin.apt"]["name"]
+    apt_cache = fixture_bin / "apt-cache"
+    for label, versions, expected in (
+        ("exact match", ["3.10.2", "3.10.1", "3.10.0"], "3.10.1"),
+        ("missing patch", ["3.11.0", "3.10.0", "3.9.0"], "3.10.0"),
+        ("numeric ordering", ["3.10.2", "3.10.10", "3.10.9"], "3.10.10"),
+        ("other series only", ["4.10.1", "3.11.0", "3.1.0", "3.100.0", "3.10.2-rc1"], None),
+        ("empty repository", [], None),
+    ):
+        apt_cache.write_text(
+            '#!/bin/sh\n[ "$*" = "madison opensearch-dashboards" ] || exit 1\n' +
+            "".join(f"echo 'opensearch-dashboards |   {v}   | https://example.test stable/main amd64 Packages'\n"
+                    for v in versions)
+        )
+        apt_cache.chmod(0o755)
+        checks = [{"ansible.builtin.set_fact": {
+            "opensearch_dashboards_cluster_info": {"json": {"version": {"number": "3.10.1"}}},
+        }}] + tasks[start:end]
+        if expected is not None:
+            checks.append({
+                "ansible.builtin.assert": {"that": [f"spec == 'opensearch-dashboards={expected}'"]},
+                "vars": {"spec": package},
+            })
+        result = run_tasks(checks)
+        output = result.stdout + result.stderr
+        assert (result.returncode == 0) == (expected is not None), output
+        if expected is None:
+            assert "No OpenSearch Dashboards 3.10.x package" in output, output
+        print(f"PASS: Dashboards package selection, {label}")
+
+    runner = (REPO_ROOT / "tests/runner/run_menu_extensions.sh").read_text()
+    validator = re.search(r"^validate_opensearch_dashboards_versions\(\) \{.*?^\}", runner, re.M | re.S).group()
+    for version, valid in (("3.10.1", True), ("3.10.0", True), ("3.1.0", False), ("4.10.1", False)):
+        result = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", validator + """
+dpkg-query() {
+    case "${!#}" in
+        opensearch) echo 3.10.1 ;;
+        opensearch-dashboards) echo "$version" ;;
+        *) return 1 ;;
+    esac
+}
+validate_opensearch_dashboards_versions
+"""], env=dict(os.environ, version=version), capture_output=True, text=True,
+        )
+        assert (result.returncode == 0) == valid, result.stderr
+        if not valid:
+            assert "Expected matching major.minor" in result.stderr, result.stderr
+    print("PASS: E2E Dashboards package version validation")
+
+
 def main():
     global cluster_settings, health_status, block_on_health_request
     ansible = shutil.which("ansible-playbook")
@@ -233,6 +289,7 @@ def main():
                         env=environment, capture_output=True, text=True,
                     )
 
+                check_package_versions(tasks, run_tasks, fixture_bin)
                 for attempt in range(2):
                     result = run_tasks(expand_task_imports(api_tasks, tasks_file.parent))
                     if result.returncode:

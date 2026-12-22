@@ -15,6 +15,7 @@
 - `Docker`
 - `Snapd`
 - `mydumper`
+- [`Install/Update Cloudflare IP scripts`](services.md#cloudflare)
 - `Deadsnakes PPA` только для Ubuntu
 - `Debian repo on Astra Linux` только для Astra Linux
 

@@ -120,8 +120,9 @@ maldet_ignore_inotify:
 # YARA-X CLI
 # ----------
 
-maldet_yara_x_release_api_url: 'https://api.github.com/repos/VirusTotal/yara-x/releases/latest'
-maldet_yara_x_asset_name_pattern: '^yara-x-v.*-x86_64-unknown-linux-gnu\.tar\.gz$'
+# Newer Linux x86_64 builds raise SIGILL on the QEMU CPU used by the test VMs.
+maldet_yara_x_version: '1.22.0'
+maldet_yara_x_sha256: '7f470770b2c1a0d97f02298fc194978d999074d147d003d33dd62775761439db'
 maldet_yara_x_binary_path: '/usr/local/bin/yr'
 maldet_yara_x_update_script_path: '/usr/local/sbin/update-yara-x'
 maldet_yara_x_weekly_script_path: '/etc/cron.weekly/update-yara-x'

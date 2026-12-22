@@ -1,54 +1,80 @@
 #!/usr/bin/env bash
-set -eo pipefail
+set -euo pipefail
 
-CLOUDFLARE_IP_RANGES_FILE_PATH="/etc/nginx/bx/maps/cloudflare.conf"
-WWW_GROUP="root"
-WWW_USER="root"
+url="https://api.cloudflare.com/client/v4/ips"
+config="/etc/nginx/bx/maps/cloudflare.conf"
+temporary=$(mktemp -d "$(dirname "$config")/.cloudflare.XXXXXXXX")
+trap 'rm -rf -- "$temporary"' EXIT
 
+# EX_TEMPFAIL (75) distinguishes unavailable or invalid API responses from local errors.
+fetch_ranges() {
+    local status
+    curl --fail --silent --show-error --connect-timeout 5 --max-time 15 \
+        "$url" -o "$temporary/ips.json" || {
+        status=$?
+        # Retry DNS, connection, HTTP, TLS and transfer errors. Keep local failures fatal.
+        case "$status" in
+            5|6|7|16|18|22|28|35|52|55|56|60|92) return 75 ;;
+            *) return "$status" ;;
+        esac
+    }
 
-CLOUDFLARE_IPSV4_REMOTE_FILE="https://www.cloudflare.com/ips-v4"
-CLOUDFLARE_IPSV6_REMOTE_FILE="https://www.cloudflare.com/ips-v6"
-CLOUDFLARE_IPSV4_LOCAL_FILE="/tmp/cloudflare-ips-v4"
-CLOUDFLARE_IPSV6_LOCAL_FILE="/tmp/cloudflare-ips-v6"
+    python3 - "$temporary/ips.json" <<'PY'
+import ipaddress
+import json
+import sys
 
+try:
+    with open(sys.argv[1], encoding="utf-8") as response:
+        data = json.load(response)
+    if data["success"] is not True:
+        raise ValueError("API returned success=false")
+    print("# Cloudflare IP ranges")
+    for version in (4, 6):
+        key = f"ipv{version}_cidrs"
+        ranges = data["result"][key]
+        if not isinstance(ranges, list) or not ranges:
+            raise ValueError(f"empty or invalid {key}")
+        for cidr in ranges:
+            if not isinstance(cidr, str) or "/" not in cidr or "%" in cidr:
+                raise ValueError(f"invalid CIDR in {key}")
+            network = ipaddress.ip_network(cidr)
+            if network.version != version or network.prefixlen == 0:
+                raise ValueError(f"unexpected network in {key}")
+            print(f"set_real_ip_from {network};")
+except (ValueError, KeyError, TypeError) as error:
+    print(f"Invalid Cloudflare API response: {error}", file=sys.stderr)
+    sys.exit(75)
+PY
+}
 
-if [ -f /usr/bin/fetch ];
-then
-    fetch $CLOUDFLARE_IPSV4_REMOTE_FILE --no-verify-hostname --no-verify-peer -o $CLOUDFLARE_IPSV4_LOCAL_FILE --quiet
-    fetch $CLOUDFLARE_IPSV6_REMOTE_FILE --no-verify-hostname --no-verify-peer -o $CLOUDFLARE_IPSV6_LOCAL_FILE --quiet
-else
-    wget -q $CLOUDFLARE_IPSV4_REMOTE_FILE -O $CLOUDFLARE_IPSV4_LOCAL_FILE --no-check-certificate
-    wget -q $CLOUDFLARE_IPSV6_REMOTE_FILE -O $CLOUDFLARE_IPSV6_LOCAL_FILE --no-check-certificate
+for attempt in 1 2 3; do
+    echo "Fetching Cloudflare IP ranges from $url (attempt $attempt/3)" >&2
+    if fetch_ranges > "$temporary/new"; then
+        break
+    else
+        status=$?
+        if [ "$status" -ne 75 ] || [ "$attempt" -eq 3 ]; then
+            echo "Cloudflare IP update failed (exit $status), leaving $config unchanged" >&2
+            exit "$status"
+        fi
+        sleep 2
+    fi
+done
+
+chmod 0644 "$temporary/new"
+if [ -f "$config" ]; then
+    cp -p -- "$config" "$temporary/previous"
 fi
-
-
-echo "# CloudFlare IP Ranges" > $CLOUDFLARE_IP_RANGES_FILE_PATH
-echo "# Generated at $(date) by $0" >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-echo "" >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-echo "# IPs v4" >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-awk '{ print "set_real_ip_from " $0 ";" }' $CLOUDFLARE_IPSV4_LOCAL_FILE >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-echo "" >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-echo "# IPs v6" >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-awk '{ print "set_real_ip_from " $0 ";" }' $CLOUDFLARE_IPSV6_LOCAL_FILE >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-echo "" >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-#echo "# Getting real ip from CF-Connecting-IP header" >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-#echo "real_ip_header CF-Connecting-IP;" >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-echo "" >> $CLOUDFLARE_IP_RANGES_FILE_PATH
-
-
-chown $WWW_USER:$WWW_GROUP $CLOUDFLARE_IP_RANGES_FILE_PATH
-
-# cloudflare_firewalld
-# cat $CLOUDFLARE_IPSV4_LOCAL_FILE > /tmp/cloudflare-ips
-# echo "" >> /tmp/cloudflare-ips
-# cat $CLOUDFLARE_IPSV6_LOCAL_FILE >> /tmp/cloudflare-ips
-# echo "" >> /tmp/cloudflare-ips
-# cat /opt/backup/cloudflare_custom_ip.txt >> /tmp/cloudflare-ips
-# /opt/backup/cloudflare_firewalld.sh /tmp/cloudflare-ips
-
-
-rm -rf $CLOUDFLARE_IPSV4_LOCAL_FILE
-rm -rf $CLOUDFLARE_IPSV6_LOCAL_FILE
-
-
-nginx -t && systemctl reload nginx.service
+mv -f -- "$temporary/new" "$config"
+if nginx -t && systemctl reload nginx.service; then
+    echo "Updated Cloudflare IP ranges in $config"
+else
+    echo "Failed to apply Cloudflare IP ranges, restoring previous nginx configuration" >&2
+    if [ -f "$temporary/previous" ]; then
+        mv -f -- "$temporary/previous" "$config"
+    else
+        rm -f -- "$config"
+    fi
+    exit 1
+fi

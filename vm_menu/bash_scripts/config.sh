@@ -262,7 +262,7 @@ BS_SECRITY_HIDEPID_MONITORING_USER=""
 # Setup rkhunter by default (Y/N)
 BS_SETUP_RKHUNTER=N
 
-# Setup maldet by default (Y/N)
+# Setup Maldet with pinned YARA-X CLI 1.22.0 (Y/N)
 BS_SETUP_MALDET=N
 # Enable maldet monitoring service by default during installation (Y/N)
 BS_SETUP_MALDET_MONITORING_SERVICE=N

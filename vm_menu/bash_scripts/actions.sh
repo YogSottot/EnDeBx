@@ -626,6 +626,43 @@ function action_install_or_delete_mydumper() {
     press_any_key_to_return_menu;
 }
 
+install_cloudflare_scripts() (
+  local temporary script path
+  temporary=$(mktemp -d) || return 1
+  trap 'rm -rf -- "$temporary"' EXIT
+
+  for script in cloudflare_ip_updater.sh cloudflare_firewalld.sh; do
+    path="repositories/bitrix-gt/$script"
+    if [ -f "/root/EnDeBx/$path" ]; then
+      cp -- "/root/EnDeBx/$path" "$temporary/$script" || return 1
+    else
+      endebx_download "https://raw.githubusercontent.com/YogSottot/EnDeBx/${BS_BRANCH_UPDATE_MENU}/$path" \
+        "$BS_BRANCH_UPDATE_MENU" "$path" "$temporary/$script" || return 1
+    fi
+  done
+
+  install -Dm 0755 "$temporary/cloudflare_ip_updater.sh" /etc/cron.monthly/cloudflare_ip_updater.sh || return 1
+  install -Dm 0755 "$temporary/cloudflare_firewalld.sh" /opt/backup/cloudflare_firewalld.sh || return 1
+  touch /opt/backup/cloudflare_custom_ip.txt
+)
+
+function action_install_cloudflare() {
+  local status
+  if ! install_cloudflare_scripts; then
+    echo "   Failed to install Cloudflare IP scripts." >&2
+  elif /etc/cron.monthly/cloudflare_ip_updater.sh; then
+    echo "   Cloudflare IP scripts installed and nginx trusted networks updated."
+  else
+    status=$?
+    if [ "$status" -eq 75 ]; then
+      echo "   WARNING: Cloudflare IP scripts installed, but no valid IP ranges were received. Run the menu item again to retry." >&2
+    else
+      echo "   Cloudflare IP scripts installed, but updating nginx failed (rc=$status)." >&2
+    fi
+  fi
+  press_any_key_to_return_menu
+}
+
 function action_install_or_delete_docker() {
   pb=$(realpath "$dir/${BS_PATH_ANSIBLE_PLAYBOOKS}/${BS_ANSIBLE_PB_DOCKER}")
   run_ansible_playbook "${pb}" "${BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS}" \

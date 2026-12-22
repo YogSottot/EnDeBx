@@ -66,6 +66,8 @@ bash <(wget -qO- https://raw.githubusercontent.com/YogSottot/EnDeBx/main/install
 
 Если `BS_ADD_MENU_IN_BASH_PROFILE=Y`, меню будет запускаться автоматически при SSH-входе в root-shell.
 
+Если сайты работают через Cloudflare, откройте `8) Installing Extensions` → [`10) Install/Update Cloudflare IP scripts`](../menu/8-extensions/services.md#cloudflare). При первичной установке окружения скрипты Cloudflare не устанавливаются.
+
 ## Если установка прервалась
 
 Скрипт обычно можно запустить повторно после исправления причины ошибки. Перед повторным запуском полезно проверить:

@@ -2,6 +2,15 @@
 
 declare -A ARR_ALL_USERS_DIR_SITES_DATA
 
+list_docker_rootless_users() {
+  local user uid home
+  while IFS=: read -r user _ uid _ _ home _; do
+    if [[ "$uid" -ge 1000 && "$uid" -ne 65534 && "$user" != nobody && "$home" == /* && -d "$home" ]]; then
+      printf '%s\n' "$user"
+    fi
+  done < <(getent -s files passwd)
+}
+
 generate_password() {
     local length=$1
     local specials='!@#$%^&*()-_=+[]|;:,.<>?/~'

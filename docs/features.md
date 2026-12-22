@@ -55,6 +55,7 @@
 - [Docker](menu/8-extensions/services.md) - установка/удаление Docker в rootless-режиме с выбором пользователя.
 - [Snapd](menu/8-extensions/system-tools.md) - install/delete.
 - [mydumper](menu/8-extensions/services.md) - install/delete утилиты для дампов MySQL.
+- [Cloudflare](menu/8-extensions/services.md#cloudflare) — обновление доверенных сетей Nginx и установка скрипта для firewalld.
 - [Deadsnakes PPA](menu/8-extensions/system-tools.md) - install/delete только на Ubuntu.
 - [Debian repo on Astra Linux](menu/8-extensions/system-tools.md) - подключение стандартного Debian-репозитория только на Astra Linux.
 
@@ -64,7 +65,7 @@
 - [Firewall management](menu/9-security/firewall-management.md) - просмотр активных правил `firewalld`, управление портами, сервисами и blocklist по IP/CIDR.
 - [CrowdSec](menu/9-security/security-tools.md) - install/delete с whitelist и cloud-console enroll key.
 - [Rkhunter](menu/9-security/security-tools.md) - install/delete host-based аудита руткитов.
-- [Linux Malware Detect](menu/9-security/security-tools.md) - install/delete проверки пользовательских каталогов на вредоносный код с автоматической установкой `YARA-X CLI` и weekly update.
+- [Linux Malware Detect](menu/9-security/security-tools.md) — проверка пользовательских каталогов с YARA-X CLI 1.22.0 и еженедельная проверка работоспособности сканера. При несовместимости YARA-X с процессором доступен системный пакет YARA.
 - [AIDE](menu/9-security/security-tools.md) - install/delete проверки целостности файлов с локальной базой на сервере, HTML-уведомлениями на email и ежедневной cron-проверкой.
 - Отдельные защитные переключатели на уровне сайтов тоже входят в проект: IP blocking, Basic Auth, Bot Blocker.
 

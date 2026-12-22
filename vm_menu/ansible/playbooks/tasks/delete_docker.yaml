@@ -11,7 +11,11 @@
   loop_control:
     label: "{{ item.key }}"
   register: docker_user_units
-  when: item.value[1] | int >= 1000 and item.value[1] | int != 65534
+  when:
+    - item.value[1] | int >= 1000
+    - item.value[1] | int != 65534
+    - item.value[4] is abs
+    - item.value[4] is directory
 
 - name: Stop and disable rootless Docker services
   ansible.builtin.systemd_service:

@@ -14,10 +14,31 @@
   ansible.builtin.command: "{{ maldet_yara_x_update_script_path }}"
   register: maldet_yara_x_update_result
   changed_when: "'UPDATED:' in maldet_yara_x_update_result.stdout"
+  failed_when: >-
+    maldet_yara_x_update_result.rc != 0 and
+    not (maldet_yara_x_update_result.rc == 132 and 'SIGILL' in maldet_yara_x_update_result.stderr)
 
-- name: Generate YARA-X bash completion
-  ansible.builtin.shell: |
-    set -o pipefail
-    {{ maldet_yara_x_binary_path }} completion bash > /etc/bash_completion.d/yara
-  args:
-    executable: /bin/bash
+- name: Use distribution YARA when the YARA-X binary raises SIGILL
+  when: maldet_yara_x_update_result.rc == 132
+  block:
+    - name: Explain YARA-X CPU incompatibility
+      ansible.builtin.debug:
+        msg: "WARNING: YARA-X cannot run on this CPU (SIGILL). Using the distribution yara package for Maldet."
+
+    - name: Install distribution YARA
+      ansible.builtin.apt:
+        name: yara
+        state: present
+
+    - name: Verify distribution YARA
+      ansible.builtin.command: /usr/bin/yara --version
+      changed_when: false
+
+    # Maldet prefers yr over yara even if yr fails to start.
+    - name: Remove unusable YARA-X binary and completion from previous installations
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ maldet_yara_x_binary_path }}"
+        - /etc/bash_completion.d/yara
