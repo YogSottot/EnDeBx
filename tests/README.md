@@ -1,5 +1,9 @@
 # Test Scaffolding
 
+Use `make check-repository-mirrors` to check repository fallback order, the
+30-second availability timeout, clone/checkout failures, file download failures
+and standalone bootstrap consistency. Requires Bash; no network or VM needed.
+
 Use `make check-percona-versions` to check Percona version restrictions (including
 allowed tarball 5.7 on Debian 13+ and Ubuntu 24.04+) in the
 installer and MySQL menu for Ubuntu 22/24/26/28 and Debian 12/13, including retry

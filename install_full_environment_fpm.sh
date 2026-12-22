@@ -87,6 +87,32 @@ is_astra_linux() {
     fi
 }
 
+endebx_clone() {
+    local branch="$1" destination="$2" path="$3" primary="$4"
+    local repository previous=""
+    for repository in "$primary" \
+        "https://gitlab.com/YogSottot/EnDeBx.git" \
+        "https://gitverse.ru/YogSottot/EnDeBx.git" \
+        "https://gitflic.ru/project/yogsottot/endebx.git"; do
+        [[ "$repository" == "$previous" ]] && continue
+        previous="$repository"
+        echo "Trying repository: $repository" >&2
+        if GIT_TERMINAL_PROMPT=0 timeout 30 git ls-remote --exit-code "$repository" "refs/heads/$branch" >/dev/null; then
+            rm -rf -- "${destination:?}"
+            if GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 clone \
+                --branch="$branch" --depth=1 --filter=blob:none --sparse \
+                "$repository" "$destination" &&
+                GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 \
+                    -C "$destination" sparse-checkout set --no-cone "/$path"; then
+                return 0
+            fi
+        fi
+        echo "Repository unavailable: $repository" >&2
+    done
+    echo "Unable to download EnDeBx from any repository" >&2
+    return 1
+}
+
 BRANCH="main"
 REPO_URL="https://github.com/YogSottot/EnDeBx"
 INSTALLER_DOWNLOAD_VM_MENU="${INSTALLER_DOWNLOAD_VM_MENU:-Y}"
@@ -130,9 +156,8 @@ INSTALLER_DOWNLOAD_VM_MENU="${INSTALLER_DOWNLOAD_VM_MENU:-Y}"
 case "${INSTALLER_DOWNLOAD_VM_MENU}" in
   Y)
     # Clone directory vm_menu with repositories
-    git clone --branch=$BRANCH --depth 1 --filter=blob:none --sparse $REPO_URL "$DEST_DIR_MENU/EnDeBx"
+    endebx_clone "$BRANCH" "$DEST_DIR_MENU/EnDeBx" "$DIR_NAME_MENU" "$REPO_URL"
     cd "$DEST_DIR_MENU/EnDeBx"
-    git sparse-checkout set $DIR_NAME_MENU
 
     # Move vm_menu in /root and clean
     rm -rf "${DEST_DIR_MENU:?}/${DIR_NAME_MENU:?}"
@@ -566,12 +591,17 @@ else
   systemctl restart apache2.service
 fi
 
+# shellcheck source=/dev/null
+source "$DEST_DIR_MENU/$DIR_NAME_MENU/helpers/repository.sh"
+
 # fix cloudflare ip detection
-wget https://raw.githubusercontent.com/YogSottot/EnDeBx/${BRANCH}/repositories/bitrix-gt/cloudflare_ip_updater.sh -N -P /etc/cron.monthly/
+endebx_download "https://raw.githubusercontent.com/YogSottot/EnDeBx/${BRANCH}/repositories/bitrix-gt/cloudflare_ip_updater.sh" \
+    "$BRANCH" "repositories/bitrix-gt/cloudflare_ip_updater.sh" "/etc/cron.monthly/cloudflare_ip_updater.sh"
 chmod +x /etc/cron.monthly/cloudflare_ip_updater.sh
 /etc/cron.monthly/cloudflare_ip_updater.sh
 mkdir -p /opt/backup/
-wget https://raw.githubusercontent.com/YogSottot/EnDeBx/${BRANCH}/repositories/bitrix-gt/cloudflare_firewalld.sh -N -P /opt/backup/
+endebx_download "https://raw.githubusercontent.com/YogSottot/EnDeBx/${BRANCH}/repositories/bitrix-gt/cloudflare_firewalld.sh" \
+    "$BRANCH" "repositories/bitrix-gt/cloudflare_firewalld.sh" "/opt/backup/cloudflare_firewalld.sh"
 chmod +x /opt/backup/cloudflare_firewalld.sh
 touch /opt/backup/cloudflare_custom_ip.txt
 

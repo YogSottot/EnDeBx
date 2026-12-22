@@ -9,7 +9,10 @@
 
 .PHONY: check-certbot-virtualenv
 
-.PHONY: check-percona-versions check-seo-redirects
+.PHONY: check-percona-versions check-seo-redirects check-repository-mirrors
+
+check-repository-mirrors:
+	bash tests/runner/check_repository_mirrors.sh
 
 check-percona-versions:
 	python3 tests/runner/check_percona_versions.py

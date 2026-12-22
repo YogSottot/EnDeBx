@@ -20,6 +20,32 @@ if [ -e /root/.env.menu ]; then
   source /root/.env.menu
 fi
 
+endebx_clone() {
+    local branch="$1" destination="$2" path="$3" primary="$4"
+    local repository previous=""
+    for repository in "$primary" \
+        "https://gitlab.com/YogSottot/EnDeBx.git" \
+        "https://gitverse.ru/YogSottot/EnDeBx.git" \
+        "https://gitflic.ru/project/yogsottot/endebx.git"; do
+        [[ "$repository" == "$previous" ]] && continue
+        previous="$repository"
+        echo "Trying repository: $repository" >&2
+        if GIT_TERMINAL_PROMPT=0 timeout 30 git ls-remote --exit-code "$repository" "refs/heads/$branch" >/dev/null; then
+            rm -rf -- "${destination:?}"
+            if GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 clone \
+                --branch="$branch" --depth=1 --filter=blob:none --sparse \
+                "$repository" "$destination" &&
+                GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 \
+                    -C "$destination" sparse-checkout set --no-cone "/$path"; then
+                return 0
+            fi
+        fi
+        echo "Repository unavailable: $repository" >&2
+    done
+    echo "Unable to download EnDeBx from any repository" >&2
+    return 1
+}
+
 BRANCH="main"
 REPO_URL="https://github.com/YogSottot/EnDeBx.git"
 
@@ -40,9 +66,8 @@ mv -f "${DEST_DIR_MENU}/${DIR_NAME_MENU}" "${full_path_backup_menu}"
 
 # Clone directory vm_menu with repositories
 rm -rf "${DEST_DIR_MENU:?}/EnDeBx"
-git clone --branch=$BRANCH --depth 1 --filter=blob:none --sparse $REPO_URL "$DEST_DIR_MENU/EnDeBx"
-cd "$DEST_DIR_MENU/EnDeBx"
-git sparse-checkout set $DIR_NAME_MENU
+endebx_clone "$BRANCH" "$DEST_DIR_MENU/EnDeBx" "$DIR_NAME_MENU" "$REPO_URL"
+    cd "$DEST_DIR_MENU/EnDeBx"
 
 # Move vm_menu in /root and clean
 rm -rf "${DEST_DIR_MENU:?}/${DIR_NAME_MENU:?}"

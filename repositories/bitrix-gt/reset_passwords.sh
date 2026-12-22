@@ -141,6 +141,32 @@ export APT_LISTCHANGES_FRONTEND=none
 apt-get update -y
 apt-get upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"
 
+endebx_clone() {
+    local branch="$1" destination="$2" path="$3" primary="$4"
+    local repository previous=""
+    for repository in "$primary" \
+        "https://gitlab.com/YogSottot/EnDeBx.git" \
+        "https://gitverse.ru/YogSottot/EnDeBx.git" \
+        "https://gitflic.ru/project/yogsottot/endebx.git"; do
+        [[ "$repository" == "$previous" ]] && continue
+        previous="$repository"
+        echo "Trying repository: $repository" >&2
+        if GIT_TERMINAL_PROMPT=0 timeout 30 git ls-remote --exit-code "$repository" "refs/heads/$branch" >/dev/null; then
+            rm -rf -- "${destination:?}"
+            if GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 clone \
+                --branch="$branch" --depth=1 --filter=blob:none --sparse \
+                "$repository" "$destination" &&
+                GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=30 \
+                    -C "$destination" sparse-checkout set --no-cone "/$path"; then
+                return 0
+            fi
+        fi
+        echo "Repository unavailable: $repository" >&2
+    done
+    echo "Unable to download EnDeBx from any repository" >&2
+    return 1
+}
+
 readonly BRANCH="main"
 readonly REPO_URL="https://github.com/YogSottot/EnDeBx.git"
 
@@ -182,16 +208,8 @@ backup_menu() {
 clone_repo() {
     rm -rf "${TMP_CLONE_DIR}"
 
-    git clone \
-        --branch="${BRANCH}" \
-        --depth=1 \
-        --filter=blob:none \
-        --sparse \
-        "${REPO_URL}" \
-        "${TMP_CLONE_DIR}"
-
+    endebx_clone "${BRANCH}" "${TMP_CLONE_DIR}" "${DIR_NAME}" "${REPO_URL}"
     cd "${TMP_CLONE_DIR}"
-    git sparse-checkout set "${DIR_NAME}"
 }
 
 deploy_menu() {

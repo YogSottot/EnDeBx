@@ -1,5 +1,7 @@
 #!/bin/bash
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+source "$dir/../helpers/repository.sh"
 BIN_DIR="$HOME/.local/bin"
 export PATH="$BIN_DIR:$PATH"
 
@@ -239,10 +241,18 @@ action_check_new_version_menu(){
     file_time=$(stat -c %Y "${file_temp_config}")
     diff=$((current_time - file_time))
     if [ ! $diff -lt $(($BS_CHECK_UPDATE_MENU_MINUTES * 60)) ]; then
-      curl -m 5 -o "${file_temp_config}" -s ${BS_REPOSITORY_URL_FILE_VERSION} 2>/dev/null
+      if ! endebx_download "${BS_REPOSITORY_URL_FILE_VERSION}" "${BS_BRANCH_UPDATE_MENU}" \
+          "vm_menu/bash_scripts/config.sh" "${file_temp_config}"; then
+        rm -f "${file_new_version}"
+        return 1
+      fi
     fi
     else
-      curl -m 5 -o "${file_temp_config}" -s ${BS_REPOSITORY_URL_FILE_VERSION} 2>/dev/null
+      if ! endebx_download "${BS_REPOSITORY_URL_FILE_VERSION}" "${BS_BRANCH_UPDATE_MENU}" \
+          "vm_menu/bash_scripts/config.sh" "${file_temp_config}"; then
+        rm -f "${file_new_version}"
+        return 1
+      fi
   fi
 
   if [ ! -f ${file_temp_config} ]; then
@@ -266,7 +276,17 @@ action_check_new_version_menu(){
 }
 
 function action_update_menu() {
-    bash <(curl -sL "${BS_URL_SCRIPT_UPDATE_MENU}")
+    local update_script result
+    update_script=$(mktemp) || return 1
+    if ! endebx_download "${BS_URL_SCRIPT_UPDATE_MENU}" "${BS_BRANCH_UPDATE_MENU}" \
+        "update_menu.sh" "$update_script"; then
+        rm -f -- "$update_script"
+        return 1
+    fi
+    bash "$update_script"
+    result=$?
+    rm -f -- "$update_script"
+    [[ $result -eq 0 ]] || return "$result"
     exit;
 }
 
