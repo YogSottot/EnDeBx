@@ -26,7 +26,8 @@
 ### Пути и пользователи
 
 - `BS_PATH_USER_HOME_PREFIX` - корневой путь для пользовательских каталогов, обычно `/var/www`;
-- `BS_PATH_USER_HOME` - пользователь по умолчанию для основного сайта;
+- `BS_PATH_USER_HOME` - имя домашнего каталога основного сайта внутри `BS_PATH_USER_HOME_PREFIX`;
+- `BS_USER_SERVER_SITES` и `BS_GROUP_USER_SERVER_SITES` - пользователь и группа файлов основного сайта. Сам домашний каталог получает группу `www-data` и права `0710`;
 - `BS_DEFAULT_SITE_NAME` - имя основного сайта;
 - `BS_SITE_LINKS_RESOURCES` - какие каталоги симлинковать у сайтов режима `link`.
 

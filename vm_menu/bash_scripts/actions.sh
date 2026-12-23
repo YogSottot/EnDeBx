@@ -26,6 +26,10 @@ trap 'rc=$?; if [[ ${FUNCNAME[0]-} == action_* ]]; then show_action_error "${rc}
 action_create_site(){
   pb=$(realpath "$dir/${BS_PATH_ANSIBLE_PLAYBOOKS}/${BS_ANSIBLE_PB_CREATE_SITE}")
 
+  python3 "$dir/../helpers/site_permissions.py" \
+    "$BS_PATH_USER_HOME_PREFIX" "$BS_PATH_SITES" "$BS_USER_SERVER_SITES" "$BS_GROUP_USER_SERVER_SITES" \
+    --site "$BS_PATH_SITES/$domain" || return 1
+
   run_ansible_playbook "${pb}" "${BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS}" \
   -e "domain=${domain} \
   default_domain=${BS_DEFAULT_SITE_NAME} \

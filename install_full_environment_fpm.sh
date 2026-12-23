@@ -354,14 +354,11 @@ run_ansible_playbook "$DEST_DIR_MENU/$DIR_NAME_MENU/ansible/playbooks/${BS_ANSIB
 # install deps
 run_ansible_playbook "$DEST_DIR_MENU/$DIR_NAME_MENU/ansible/playbooks/${BS_ANSIBLE_PB_INSTALL_DEPS}" "$BS_ANSIBLE_RUN_PLAYBOOKS_PARAMS"
 
-if [ "$BS_USER_SERVER_SITES" != 'www-data' ]; then
-    if ! id "$BS_PATH_USER_HOME" &>/dev/null; then
-        useradd --user-group --create-home --home-dir "$BS_PATH_USER_HOME_PREFIX/$BS_PATH_USER_HOME" --shell /usr/bin/bash "$BS_PATH_USER_HOME"
-        chmod 775 "$BS_PATH_USER_HOME_PREFIX/$BS_PATH_USER_HOME"
-    else
-        echo "User $BS_PATH_USER_HOME already exists. Skipping user creation."
-    fi
+if [ "$BS_USER_SERVER_SITES" != 'www-data' ] && ! id "$BS_USER_SERVER_SITES" &>/dev/null; then
+    useradd --user-group --create-home --home-dir "$BS_PATH_SITES" --shell /usr/bin/bash "$BS_USER_SERVER_SITES"
 fi
+python3 "$DEST_DIR_MENU/$DIR_NAME_MENU/helpers/site_permissions.py" \
+    "$BS_PATH_USER_HOME_PREFIX" "$BS_PATH_SITES" "$BS_USER_SERVER_SITES" "$BS_GROUP_USER_SERVER_SITES" --site "$BS_PATH_DEFAULT_SITE"
 
 if [ "$BS_INSTALL_BASH_ALIASES" == Y  ]; then
   # setup bashrc

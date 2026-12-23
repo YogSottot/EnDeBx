@@ -26,15 +26,6 @@
         mode: "{{ permissions_sites_dirs }}"
         recurse: true
 
-    - name: Fix owner of user_dir
-      ansible.builtin.file:
-        state: directory
-        path: "{{ path_sites }}"
-        owner: "{{ user_server_sites }}"
-        group: "{{ group_user_server_sites }}"
-        mode: "{{ permissions_sites_dirs }}"
-        recurse: true
-
     - name: Creating default site directory
       ansible.builtin.file:
         state: directory
@@ -42,7 +33,6 @@
         owner: "{{ user_server_sites }}"
         group: "{{ group_user_server_sites }}"
         mode: "{{ permissions_sites_dirs }}"
-        recurse: true
 
     - name: Creating default logs site directory
       ansible.builtin.file:
@@ -51,7 +41,6 @@
         owner: "{{ user_server_sites }}"
         group: "{{ group_user_server_sites }}"
         mode: "{{ permissions_sites_dirs }}"
-        recurse: true
 
     - name: Creating array for deleting files
       ansible.builtin.set_fact:
@@ -121,7 +110,7 @@
         src: "roles/create_site/templates/site_full_tpl/dbconn.j2"
         owner: "{{ user_server_sites }}"
         group: "{{ group_user_server_sites }}"
-        mode: "{{ permissions_sites_files }}"
+        mode: "0600"
 
     - name: Generate crypto key
       ansible.builtin.set_fact:
@@ -153,7 +142,7 @@
         src: "roles/create_site/templates/site_full_tpl/.settings.j2"
         owner: "{{ user_server_sites }}"
         group: "{{ group_user_server_sites }}"
-        mode: "{{ permissions_sites_files }}"
+        mode: "0600"
 
     - name: Generating after_connect_d7.php file
       ansible.builtin.template:
@@ -330,12 +319,15 @@
         group: "{{ group_user_server_sites }}"
         mode: '0600'
 
-    - name: Change the rights to the directory
+    - name: Set ownership of generated SSH keys
       ansible.builtin.file:
-        path: "{{ path_sites }}"
+        path: "{{ path_sites }}/.ssh/{{ item }}"
         owner: "{{ user_server_sites }}"
         group: "{{ group_user_server_sites }}"
-        recurse: true
+        follow: false
+      loop:
+        - id_ed25519
+        - id_ed25519.pub
 
     - name: Change user for connecting SSH {{ user_server_sites }}
       ansible.builtin.lineinfile:
@@ -349,7 +341,7 @@
       ansible.builtin.file:
         path: "/var/www/html"
         state: absent
-      when: user_server_sites != 'www-data'
+      when: user_server_sites != 'www-data' and path_sites != '/var/www/html'
 
     - name: Setting password from user {{ user_server_sites }}
       ansible.builtin.user:

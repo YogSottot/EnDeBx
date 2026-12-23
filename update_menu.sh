@@ -143,6 +143,17 @@ load_config() {
     fi
 }
 
+migrate_site_permissions() {
+    local helper="${DEST_DIR}/${DIR_NAME}/helpers/site_permissions.py"
+    if [[ ! -f "$helper" ]]; then
+        log "WARNING: release $MENU_TAG does not support site permission migration"
+        return 0
+    fi
+    python3 "$helper" "$BS_PATH_USER_HOME_PREFIX" "$BS_PATH_SITES" \
+        "$BS_USER_SERVER_SITES" "$BS_GROUP_USER_SERVER_SITES" \
+        --update "$BS_PATH_DEFAULT_SITE" "$BS_PATH_NGINX_SITES_CONF"
+}
+
 update_nginx() {
     cp -f \
         "${DEST_DIR}/${DIR_NAME}/ansible/playbooks/roles/geerlingguy.nginx_config/files/nginx/bx/conf/bitrix_general.conf" \
@@ -416,6 +427,7 @@ main() {
     deploy_menu
     load_config
     fix_fzf_key_bindings
+    migrate_site_permissions
     if [ -d ${BS_PATH_NGINX} ] ; then
     update_nginx
     fi

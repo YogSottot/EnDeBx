@@ -640,13 +640,16 @@ generate_unique_username() {
 
 # Extract username based on the path
 extract_username_from_path() {
-        if [[ "${path_site_from_links}" != $BS_PATH_USER_HOME_PREFIX/$BS_PATH_USER_HOME/* ]]; then
-          BS_USER_SERVER_SITES=$(echo "${path_site_from_links}" | cut -d'/' -f4)
-          BS_PATH_USER_HOME="${BS_USER_SERVER_SITES}"
+        local relative_path=${path_site_from_links#"$BS_PATH_USER_HOME_PREFIX"/}
+        BS_PATH_USER_HOME=${relative_path%%/*}
+        BS_PATH_SITES="${BS_PATH_USER_HOME_PREFIX}/${BS_PATH_USER_HOME}"
+        if [[ "$BS_PATH_SITES" == "${BS_PATH_DEFAULT_SITE%/*}" ]]; then
+          BS_USER_SERVER_SITES="$BS_DEFAULT_USER_SERVER_SITES"
+        else
+          BS_USER_SERVER_SITES="$BS_PATH_USER_HOME"
         fi
 
         BS_GROUP_USER_SERVER_SITES="${BS_USER_SERVER_SITES}"
-        BS_PATH_SITES="${BS_PATH_USER_HOME_PREFIX}/${BS_PATH_USER_HOME}"
 }
 
 detect_os() {
@@ -661,6 +664,8 @@ detect_os() {
 }
 
 add_site(){
+    local BS_PATH_USER_HOME="$BS_PATH_USER_HOME" BS_PATH_SITES="$BS_PATH_SITES"
+    local BS_USER_SERVER_SITES="$BS_USER_SERVER_SITES" BS_GROUP_USER_SERVER_SITES="$BS_GROUP_USER_SERVER_SITES"
     clear;
     list_sites;
 
@@ -828,8 +833,7 @@ add_site(){
 
               # Create the user if it doesn't exist
               if ! id "$BS_USER_SERVER_SITES" &>/dev/null; then
-                  useradd -m -d "${BS_PATH_USER_HOME_PREFIX}/${BS_USER_SERVER_SITES}" -s /bin/bash "${BS_USER_SERVER_SITES}"
-                  chmod 775 "${BS_PATH_USER_HOME_PREFIX}/${BS_USER_SERVER_SITES}"
+                  useradd --user-group -m -d "$BS_PATH_SITES" -s /bin/bash "$BS_USER_SERVER_SITES" || return 1
               fi
               echo "   Username: ${BS_USER_SERVER_SITES}"
 

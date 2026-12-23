@@ -41,16 +41,19 @@ fi
 test -z "$docker_rootless_user"
 echo 'Docker rootless menu checks passed'
 
-# Exercise only unit discovery, without stopping services or removing packages.
+# Exercise home preservation and unit discovery without changing services or packages.
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/alice/.config/systemd/user" "$work/bob"
+chmod 0710 "$work/alice"
 touch "$work/alice/.config/systemd/user/docker.service"
-cat > "$work/check.yml" <<'YAML'
+{
+  cat <<'YAML'
 - name: Check rootless Docker service discovery
   hosts: localhost
   gather_facts: false
   vars:
+    docker_rootless_home: "{{ playbook_dir }}/alice"
     ansible_facts:
       getent_passwd:
         ftp: [x, '1002', '1004', '', /dev/null, /usr/sbin/nologin]
@@ -59,14 +62,25 @@ cat > "$work/check.yml" <<'YAML'
         bob: [x, '1001', '1001', '', "{{ playbook_dir }}/bob", /bin/bash]
   tasks:
 YAML
-sed -n '/^- name: Find rootless Docker service units$/,/^$/s/^/    /p' \
-  "$repo_dir/vm_menu/ansible/playbooks/tasks/delete_docker.yaml" >> "$work/check.yml"
-cat >> "$work/check.yml" <<'YAML'
+  sed -n '/^- name: Check for an existing rootless user home directory\./,/^  when: not docker_rootless_home_stat.stat.exists$/s/^/    /p' \
+    "$repo_dir/vm_menu/ansible/playbooks/roles/geerlingguy.docker/tasks/rootless.yml"
+  cat <<'YAML'
+      register: home_result
+    - name: Check that the existing site home was left alone
+      ansible.builtin.assert:
+        that:
+          - docker_rootless_home_stat.stat.mode == '0710'
+          - home_result is skipped
+YAML
+  sed -n '/^- name: Find rootless Docker service units$/,/^$/s/^/    /p' \
+    "$repo_dir/vm_menu/ansible/playbooks/tasks/delete_docker.yaml"
+  cat <<'YAML'
     - name: Check that only existing home directories were searched
       ansible.builtin.assert:
         that:
           - docker_user_units.results | selectattr('stat', 'defined') | map(attribute='item.key') | sort == ['alice', 'bob']
           - docker_user_units.results | selectattr('stat', 'defined') | selectattr('stat.exists') | map(attribute='item.key') | list == ['alice']
 YAML
+} > "$work/check.yml"
 ANSIBLE_LOCAL_TEMP="$work/local" ANSIBLE_REMOTE_TEMP="$work/remote" \
   ansible-playbook --check -i localhost, -c local "$work/check.yml"

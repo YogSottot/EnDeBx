@@ -278,7 +278,7 @@
         src: "site_full_tpl/dbconn.j2"
         owner: "{{ user_server_sites }}"
         group: "{{ group_user_server_sites }}"
-        mode: "{{ permissions_sites_files }}"
+        mode: "0600"
 
     - name: Generate crypto key
       ansible.builtin.set_fact:
@@ -310,7 +310,7 @@
         src: "site_full_tpl/.settings.j2"
         owner: "{{ user_server_sites }}"
         group: "{{ group_user_server_sites }}"
-        mode: "{{ permissions_sites_files }}"
+        mode: "0600"
 
     - name: Generating after_connect_d7.php file
       ansible.builtin.template:

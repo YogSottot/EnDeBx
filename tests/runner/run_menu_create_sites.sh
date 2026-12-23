@@ -81,3 +81,4 @@ if [ "${TEST_MENU_ENABLE_LETS_ENCRYPT:-N}" = "Y" ]; then
   done
 fi
 REMOTE
+remote_ssh bash -s -- all < "$SCRIPT_DIR/check_site_permissions.sh"

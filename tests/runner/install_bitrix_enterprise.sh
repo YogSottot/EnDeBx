@@ -101,7 +101,7 @@ if [ "$needs_stage1_or_stage2" -eq 1 ]; then
   apt-get install -y ca-certificates git unzip
 
   if [ -f "$db_settings_file" ]; then
-    cp -f "$db_settings_file" "$db_settings_backup"
+    cp -pf "$db_settings_file" "$db_settings_backup"
     php -r '
     $settingsFile = $argv[1];
     $settings = require $settingsFile;
@@ -119,7 +119,7 @@ if [ "$needs_stage1_or_stage2" -eq 1 ]; then
   fi
 
   if [ -f "$dbconn_file" ]; then
-    cp -f "$dbconn_file" "$dbconn_backup"
+    cp -pf "$dbconn_file" "$dbconn_backup"
     if ! grep -q "SHORT_INSTALL_CHECK" "$dbconn_file"; then
       perl -0pi -e "s/define\\('SHORT_INSTALL', true\\);/define('SHORT_INSTALL', true);\\ndefine('SHORT_INSTALL_CHECK', true);/" "$dbconn_file"
     fi

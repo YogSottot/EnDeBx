@@ -44,7 +44,9 @@ installed server, missing archive and invalid checksum. Requires Python 3, PyYAM
 `ansible-playbook`; uses a local HTTP fixture and temporary directories, no VM.
 
 Docker в `make menu-extensions` проверяется в rootless-режиме: при выборе из списка runner выбирает первого пользователя. Проверяются пользовательский демон, `docker info` с признаком `rootless`, маски системных служб и отсутствие дополнительных участников группы `docker`.
-Команда `bash tests/runner/check_docker_rootless_menu.sh` проверяет выбор пользователя, неверный ввод, отмену и EOF. Затем `ansible-playbook --check` проверяет поиск юнитов Docker у пользователей с существующим и отсутствующим домашним каталогом и у `ftp` с домашним путём `/dev/null`. Службы и пакеты не изменяются.
+Команда `make check-site-permissions` локально проверяет повторную миграцию прав, обработку симлинков и жёстких ссылок, сохранение посторонних каталогов и запуск задач rootless Docker через `ansible-playbook --check`. Для проверки нужны Python 3, Bash и Ansible. Службы и пакеты не изменяются.
+
+`make smoke` проверяет основной сайт. `make menu-sites` проверяет основной сайт, новый `full`, оба `link` и изоляцию пользователей. `make menu-extensions` повторяет проверки после установки Docker и в конце сценария. Временные файлы в корне сайта позволяют проверить выдачу статики через локальный Nginx и запись через PHP-FPM от ожидаемого пользователя. После проверки временный каталог удаляется.
 
 This directory contains a local `OpenTofu + SSH` scaffold for EnDeBx test stands in VMmanager.
 

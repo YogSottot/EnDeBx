@@ -46,4 +46,6 @@ if [ -n "$archive_url" ]; then
 fi
 
 chown -R "$BS_DEFAULT_USER_SERVER_SITES:$BS_GROUP_USER_SERVER_SITES" "$site_root"
+python3 /root/vm_menu/helpers/site_permissions.py "$BS_PATH_USER_HOME_PREFIX" "$BS_PATH_SITES" \
+  "$BS_USER_SERVER_SITES" "$BS_GROUP_USER_SERVER_SITES" --site "$site_root"
 REMOTE

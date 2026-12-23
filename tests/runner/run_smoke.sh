@@ -36,3 +36,4 @@ esac
 
 timeout 20 bash -lc 'printf "0\n" | /root/menu.sh >/tmp/endebx-menu-smoke.log 2>&1'
 REMOTE
+remote_ssh bash -s -- default < "$SCRIPT_DIR/check_site_permissions.sh"

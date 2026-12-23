@@ -72,13 +72,20 @@
     docker_rootless_runtime_dir: "/run/user/{{ ansible_facts.getent_passwd[docker_rootless_user][1] }}"
     docker_rootless_socket: "unix:///run/user/{{ ansible_facts.getent_passwd[docker_rootless_user][1] }}/docker.sock"
 
-- name: Ensure rootless user home directory exists with correct ownership.
+- name: Check for an existing rootless user home directory.
+  ansible.builtin.stat:
+    path: "{{ docker_rootless_home }}"
+    get_checksum: false
+  register: docker_rootless_home_stat
+
+- name: Create the rootless user home directory only when missing.
   ansible.builtin.file:
     path: "{{ docker_rootless_home }}"
     state: directory
     owner: "{{ docker_rootless_user }}"
     group: "{{ docker_rootless_gid }}"
     mode: "0750"
+  when: not docker_rootless_home_stat.stat.exists
 
 - name: Ensure /etc/subuid and /etc/subgid files exist.
   ansible.builtin.file:

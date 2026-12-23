@@ -13,12 +13,16 @@
 
 .PHONY: check-cloudflare-ips check-maldet-yara
 
-.PHONY: check-menu-releases
+.PHONY: check-menu-releases check-site-permissions
 
 .PHONY: release public_release check-release
 
 check-menu-releases:
 	python3 tests/runner/check_menu_releases.py
+
+check-site-permissions:
+	python3 -B tests/runner/check_site_migration.py
+	bash tests/runner/check_docker_rootless_menu.sh
 
 release:
 	bash tools/release.sh create
@@ -74,6 +78,7 @@ help:
 	'  public_release  - push the prepared release tag to origin' \
 	'  check-release   - test release creation and publication locally' \
 	'  check-menu-releases - check release selection and OS support limits locally' \
+	'  check-site-permissions - check site permission migration and rootless Docker locally' \
 	'  check-seo-redirects - check per-site SEO redirects with local Ansible and nginx' \
 	'  check-cloudflare-ips - check the Cloudflare extension and nginx updates locally' \
 	'  check-maldet-yara - check YARA-X updates and CPU compatibility fallback locally' \

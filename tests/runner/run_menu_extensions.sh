@@ -496,6 +496,9 @@ test_extension_install_delete() {
   normalize_to_absent "$feature"
   run_extension_action "$feature" install
   validate_extension_state "$feature" installed
+  if [ "$feature" = docker ]; then
+    remote_ssh bash -s -- existing < "$SCRIPT_DIR/check_site_permissions.sh"
+  fi
 
   if [ "$feature" = push ]; then
     run_extension_action "$feature" delete Y
@@ -551,3 +554,4 @@ test_extension_install_delete docker
 
 echo "Testing mydumper install/delete"
 test_extension_install_delete mydumper
+remote_ssh bash -s -- existing < "$SCRIPT_DIR/check_site_permissions.sh"
