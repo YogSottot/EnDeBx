@@ -15,10 +15,12 @@
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/roles/{{ item.src }}/canonical-redirect.conf"
     dest: "{{ item.dest }}/canonical-redirect.conf"
+    force: "{{ item.force | default(true) }}"
     mode: "0644"
   loop:
     - src: geerlingguy.nginx_config/files/nginx/bx/maps
       dest: "{{ path_nginx }}/maps"
+      force: false
     - src: create_site/files/nginx_files/custom_conf.d/section_listen_http_and_https/seo
       dest: "{{ seo_common_dir }}"
 

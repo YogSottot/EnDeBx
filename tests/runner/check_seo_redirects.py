@@ -35,7 +35,13 @@ def configure_sites(tmp):
     options["seo_force_https"] = "N"
     play = [{"hosts": "localhost", "gather_facts": False,
              "vars": {"path_nginx": str(tmp / "bx")},
-             "tasks": [configure("off.test"), configure("on.test"),
+             "tasks": [configure("off.test"),
+                       {"ansible.builtin.lineinfile": {
+                           "path": str(tmp / "bx/maps/canonical-redirect.conf"),
+                           "insertafter": "^geo ",
+                           "line": "    203.0.113.42/32 1;",
+                       }},
+                       configure("on.test"),
                        configure("on.test", seo_edit=True, **options),
                        configure("cert.test", seo_site="on.test", seo_enable_https=True,
                                  seo_force_https="Y"),
@@ -137,7 +143,7 @@ def check_nginx(tmp):
               host="www.query.test", source="127.0.0.2")
         check("/a?", "http://query.test/a", host="query.test")
         check("/a//index.php?", "https://on.test/a/", host="www.on.test")
-        for source in ("10.0.0.0", "10.255.255.255", "172.16.0.0", "172.31.255.255",
+        for source in ("203.0.113.42", "10.0.0.0", "10.255.255.255", "172.16.0.0", "172.31.255.255",
                        "192.168.0.0", "192.168.255.255", "127.0.0.1"):
             check("/a", "http://on.test/a/", source=source)
         for source in ("9.255.255.255", "11.0.0.0", "172.15.255.255", "172.32.0.0",
