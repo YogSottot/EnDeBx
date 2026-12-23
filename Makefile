@@ -75,7 +75,7 @@ help:
 	@printf '%s\n' \
 	'Targets:' \
 	'  release         - create a local annotated tag from BS_VERSION_MENU' \
-	'  public_release  - push the prepared release tag to origin' \
+	'  public_release  - push main and the prepared release tag to origin' \
 	'  check-release   - test release creation and publication locally' \
 	'  check-menu-releases - check release selection and OS support limits locally' \
 	'  check-site-permissions - check site permission migration and rootless Docker locally' \

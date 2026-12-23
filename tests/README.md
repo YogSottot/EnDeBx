@@ -1,8 +1,9 @@
 # Test Scaffolding
 
 Use `make check-release` to verify version detection, dirty-tree and duplicate-tag
-checks, annotated tags and publication to a temporary bare Git repository.
-The test checks that other tags and branches stay local and conflicting tags are preserved.
+checks, annotated tags and publication to two temporary bare Git repositories.
+The test checks that main and its tag are pushed together, a tag-only mirror
+catches up, unrelated refs stay local and a tag conflict prevents a branch update.
 It also verifies that GitHub Release notes preserve Markdown for the exact tag
 and reject missing, duplicate or empty changelog sections.
 Requires Python 3.8+, Git, Make and Bash; no network or VM needed.

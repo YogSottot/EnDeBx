@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory(prefix='endebx-release-') as directory:
     root = Path(directory) / 'work'
     root.mkdir()
     remote = Path(directory) / 'origin.git'
+    mirror = Path(directory) / 'mirror.git'
 
     def command(*args, ok=True):
         result = subprocess.run(args, cwd=root, text=True, capture_output=True,
@@ -32,9 +33,12 @@ with tempfile.TemporaryDirectory(prefix='endebx-release-') as directory:
         changelog.write_text(invalid)
         command('python3', notes, 'v1.4.4-stable', ok=False)
 
-    command('git', 'init', '-q')
+    command('git', 'init', '-q', '--initial-branch=main')
     command('git', 'init', '-q', '--bare', str(remote))
+    command('git', 'init', '-q', '--bare', str(mirror))
     command('git', 'remote', 'add', 'origin', str(remote))
+    for destination in (remote, mirror):
+        command('git', 'remote', 'set-url', '--add', '--push', 'origin', str(destination))
     command('git', 'config', 'push.followTags', 'true')
     command('git', 'config', 'user.name', 'Test')
     command('git', 'config', 'user.email', 'test@example.invalid')
@@ -64,15 +68,21 @@ with tempfile.TemporaryDirectory(prefix='endebx-release-') as directory:
     command('make', 'release', ok=False)
     assert command('git', 'ls-remote', '--refs', 'origin') == ''
     command('git', 'tag', '-a', 'other', '-m', 'unrelated')
-    command('make', 'public_release')
+    command('git', 'switch', '-qc', 'feature')
+    command('make', 'public_release', ok=False)
+    command('git', 'switch', '-q', 'main')
     ref = 'refs/tags/v1.4.4-stable'
-    expected = command('git', 'rev-parse', ref) + '\t' + ref
-    assert command('git', 'ls-remote', '--refs', 'origin') == expected
+    command('git', 'push', '--no-follow-tags', str(mirror), 'HEAD~1:refs/heads/main', ref)
+    expected = command('git', 'show-ref', '--verify', 'refs/heads/main', ref).replace(' ', '\t')
+    command('make', 'public_release')
+    for destination in (remote, mirror):
+        assert command('git', 'ls-remote', '--refs', str(destination)) == expected
     command('git', 'commit', '--allow-empty', '-qm', 'after release')
     command('make', 'public_release', ok=False)
     command('git', 'tag', '-f', '-a', 'v1.4.4-stable', '-m', 'conflicting tag')
     command('make', 'public_release', ok=False)
-    assert command('git', 'ls-remote', '--refs', 'origin') == expected
+    for destination in (remote, mirror):
+        assert command('git', 'ls-remote', '--refs', str(destination)) == expected
     assert command('git', 'status', '--porcelain') == ''
 
-print('PASS: changelog extraction, configured version, annotated HEAD tag and isolated push to origin')
+print('PASS: release notes, version, annotated tag and atomic main/tag push to both destinations')

@@ -25,11 +25,12 @@ case ${1:-create} in
         printf 'Created %s at %s\nPublish with make public_release\n' "$tag" "$(git rev-parse --short HEAD)"
         ;;
     publish)
+        [[ $(git symbolic-ref --quiet HEAD) == refs/heads/main ]] || die "Run make public_release from main"
         git show-ref --verify --quiet "$ref" || die "Missing $tag. Run make release first"
         [[ $(git cat-file -t "$ref") == tag ]] || die "$tag is not an annotated tag"
         head=$(git rev-parse HEAD)
         [[ $(git rev-parse "$ref^{commit}") == "$head" ]] || die "$tag does not point to HEAD"
-        git push --no-follow-tags origin "$ref:$ref"
+        git push --atomic --no-follow-tags origin refs/heads/main:refs/heads/main "$ref:$ref"
         ;;
     *)
         die "Usage: make release or make public_release"
