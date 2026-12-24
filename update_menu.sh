@@ -167,6 +167,19 @@ update_nginx() {
         "${DEST_DIR}/${DIR_NAME}/ansible/playbooks/roles/geerlingguy.nginx_config/files/nginx/bx/maps/resize_cache.conf" \
         "${BS_PATH_NGINX}/maps/resize_cache.conf"
 
+    local roles="${DEST_DIR}/${DIR_NAME}/ansible/playbooks/roles"
+    local custom_conf="$roles/create_site/files/nginx_files/custom_conf.d"
+    local apache_redirect="$custom_conf/section_listen_https/apache-redirect.conf"
+    if [[ -f "$apache_redirect" ]]; then
+        install -D -m 0644 "$apache_redirect" "${BS_PATH_NGINX}/../custom_conf.d/section_listen_https/apache-redirect.conf"
+    fi
+
+    local seo_map="$roles/geerlingguy.nginx_config/files/nginx/bx/maps/seo-proxy-redirect.conf"
+    local seo_rules="section_listen_http_and_https/seo/canonical-redirect.conf"
+    if [[ -f "$seo_map" && -f "$BS_PATH_NGINX/maps/canonical-redirect.conf" ]]; then
+        install -m 0644 "$seo_map" "$BS_PATH_NGINX/maps/seo-proxy-redirect.conf"
+        install -D -m 0644 "$custom_conf/$seo_rules" "$BS_PATH_NGINX/../custom_conf.d/$seo_rules"
+    fi
 
     touch "${BS_PATH_NGINX}/custom_ip.conf"
 

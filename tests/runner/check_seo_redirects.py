@@ -3,6 +3,7 @@ import http.client
 import os
 from pathlib import Path
 import socket
+import ssl
 import subprocess
 import tempfile
 import time
@@ -90,9 +91,22 @@ def check_menu(tmp):
 
 
 def check_nginx(tmp):
-    with socket.socket() as sock:
+    with socket.socket() as sock, socket.socket() as tls:
         sock.bind(("127.0.0.1", 0))
+        tls.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
+        tls_port = tls.getsockname()[1]
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                    "-subj", "/CN=on.test", "-addext", "subjectAltName=IP:127.0.0.1",
+                    "-keyout", "key.pem", "-out", "cert.pem"], cwd=tmp, check=True, capture_output=True)
+    context = ssl.create_default_context(cafile=str(tmp / "cert.pem"))
+    role = PLAYBOOKS / "roles/create_site"
+    https_includes = role / "files/nginx_files/custom_conf.d/section_listen_https"
+    template = (role / "templates/nginx_conf/site.j2").read_text()
+    https_block = template.split("include custom_conf.d/section_listen_https/*.conf;")[1]
+    proxy_rules = "\n".join(line for line in https_block.splitlines() if line.strip().startswith("proxy_redirect "))
+    (tmp / "catalog").mkdir()
+    (tmp / "download").touch()
     (tmp / "existing").mkdir()
     servers = "".join(f"""
         server {{
@@ -117,6 +131,44 @@ def check_nginx(tmp):
             uwsgi_temp_path uwsgi;
             include bx/maps/*.conf;
             {servers}
+            server {{
+                listen 127.0.0.1:{port};
+                server_name apache.test;
+                absolute_redirect off;
+                location = /catalog {{ return 301 http://on.test:443/catalog/$is_args$args; }}
+                location = /catalog/3327/ {{ return 301 https://on.test/catalog//$is_args$args; }}
+                location = /legacy/ {{ return 301 /catalog//; }}
+                location = /external/ {{ return 302 https://external.test/catalog//; }}
+                location = /query/ {{ return 302 https://on.test/catalog/?url=https://a.test//; }}
+                location = /disabled/ {{ return 301 https://off.test/catalog//; }}
+                location = /download {{ return 302 http://external.test/download; }}
+                location / {{ return 204; }}
+            }}
+            server {{
+                listen 127.0.0.1:{tls_port} ssl;
+                server_name off.test;
+                ssl_certificate cert.pem;
+                ssl_certificate_key key.pem;
+                include bx/site_settings/off.test/*.conf;
+                location / {{
+                    proxy_set_header Host apache.test;
+                    proxy_pass http://127.0.0.1:{port};
+                }}
+            }}
+            server {{
+                listen 127.0.0.1:{tls_port} ssl;
+                server_name on.test www.on.test;
+                ssl_certificate cert.pem;
+                ssl_certificate_key key.pem;
+                root {tmp};
+                include {https_includes}/*.conf;
+                {proxy_rules}
+                include bx/site_settings/on.test/*.conf;
+                location / {{
+                    proxy_set_header Host apache.test;
+                    proxy_pass http://127.0.0.1:{port};
+                }}
+            }}
         }}
     """)
     command = ["nginx", "-p", str(tmp), "-c", "nginx.conf", "-e", "stderr"]
@@ -131,6 +183,14 @@ def check_nginx(tmp):
         conn.close()
         assert actual == (308 if target else 204, target), (method, host, uri, actual, target)
 
+    def check_https(uri, status, target=None, host="on.test"):
+        conn = http.client.HTTPSConnection("127.0.0.1", tls_port, timeout=3, context=context)
+        conn.request("GET", uri, headers={"Host": host})
+        response = conn.getresponse()
+        actual = response.status, response.getheader("Location")
+        conn.close()
+        assert actual == (status, target), (uri, actual, target)
+
     try:
         for _ in range(100):
             try:
@@ -138,6 +198,21 @@ def check_nginx(tmp):
                 break
             except ConnectionRefusedError:
                 time.sleep(0.02)
+        catalog = "https://on.test/catalog/"
+        check("/catalog", catalog, source="198.51.100.1")
+        check("/catalog/", catalog, host="www.on.test")
+        check_https("/catalog", 308, catalog, host="www.on.test")
+        check_https("/catalog", 308, catalog)
+        check_https("/catalog/3327/", 301, catalog)
+        check_https("/catalog/3327/?next=//", 301, catalog + "?next=//")
+        check_https("/legacy/", 301, catalog)
+        check_https("/external/", 302, "https://external.test/catalog//")
+        check_https("/query/", 302, catalog + "?url=https://a.test//")
+        check_https("/disabled/", 301, "https://off.test/catalog//", host="off.test")
+        check_https("/catalog?q=a%20b", 301, "https://on.test/catalog/?q=a%20b")
+        check_https("/catalog/", 204)
+        check_https("/download", 302, "http://external.test/download")
+        check_https("/virtual", 308, "https://on.test/virtual/")
         check("/a//index.php?", host="www.off.test", source="127.0.0.2")
         check("/a//index.php?", "http://www.query.test/a//index.php",
               host="www.query.test", source="127.0.0.2")
@@ -159,7 +234,8 @@ def check_nginx(tmp):
         check("/a/%20/index.php?", "http://on.test/a/")
         check("/index.php", "http://on.test/")
         check("/a", method="POST")
-        for uri in ("/existing", "/a?q=1", "/a/", "/file.txt", "/auth/?",
+        check("/existing", "http://on.test/existing/")
+        for uri in ("/download", "/a?q=1", "/a/", "/file.txt", "/auth/?",
                     "/bitrix/admin", "/personal", "/upload/x", "/opensearch", "/pad"):
             check(uri)
     finally:

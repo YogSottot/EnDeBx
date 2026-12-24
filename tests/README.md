@@ -79,9 +79,10 @@ Use `make menu-php-version` to install the latest available PHP version on the
 stand and set it as the global default through menu.sh.
 Use `make menu-site-options` to toggle HTTPS through `5) Configure SEO redirects`
 and check IP blocking, Basic Auth in nginx, and Bot Blocker on the full test site.
-Use `make check-seo-redirects` locally with Python 3, PyYAML, ansible-playbook
-and nginx with the HTTP RealIP module on PATH. It checks that custom redirects and an IP exception
-in the shared map survive site configuration, then verifies HTTP status and Location on a loopback port.
+Use `make check-seo-redirects` locally with Python 3, PyYAML, ansible-playbook,
+OpenSSL and nginx with the HTTP RealIP and SSL modules on PATH. It checks that custom redirects
+and an IP exception survive site configuration, then verifies HTTP and HTTPS redirects on loopback,
+including single-hop directory redirects and trailing slashes in application Location headers.
 Use `make menu-ftp` to create and delete a Pure-FTPd virtual user on the
 default site directory through menu.sh.
 Use `make menu-smtp` to configure SMTP for the default site through menu.sh

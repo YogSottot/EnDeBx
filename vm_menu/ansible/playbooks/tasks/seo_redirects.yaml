@@ -13,15 +13,17 @@
 
 - name: Install shared SEO rules and maps
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/roles/{{ item.src }}/canonical-redirect.conf"
-    dest: "{{ item.dest }}/canonical-redirect.conf"
+    src: "{{ playbook_dir }}/roles/{{ item.src }}"
+    dest: "{{ item.dest }}/{{ item.src | basename }}"
     force: "{{ item.force | default(true) }}"
     mode: "0644"
   loop:
-    - src: geerlingguy.nginx_config/files/nginx/bx/maps
+    - src: geerlingguy.nginx_config/files/nginx/bx/maps/canonical-redirect.conf
       dest: "{{ path_nginx }}/maps"
       force: false
-    - src: create_site/files/nginx_files/custom_conf.d/section_listen_http_and_https/seo
+    - src: geerlingguy.nginx_config/files/nginx/bx/maps/seo-proxy-redirect.conf
+      dest: "{{ path_nginx }}/maps"
+    - src: create_site/files/nginx_files/custom_conf.d/section_listen_http_and_https/seo/canonical-redirect.conf
       dest: "{{ seo_common_dir }}"
 
 - name: Locate settings managed by the SEO menu
